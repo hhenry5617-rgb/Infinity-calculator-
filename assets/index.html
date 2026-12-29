@@ -7951,7 +7951,7 @@ function ntIntegrate(F, a, b, nested){
   else { f = F; lo = a; hi = b; }
   var r = ntTS(f, lo, hi);
   /* at a singular end that is not zero, the closest representable points still leave a small piece uncounted */
-  var lost = 0; [[lo, 1], [hi, -1]].forEach(function(z){ if(z[0] === 0 || isFinite(f(z[0]))) return; var g = Math.abs(z[0]) * 4.5e-16, v1 = Math.abs(f(z[0] + z[1] * g)), v2 = Math.abs(f(z[0] + z[1] * 16 * g)); if(isFinite(v1) && v1 > 2 * v2) lost += 2 * v1 * g; });
+  var lost = 0; [[lo, 1], [hi, -1]].forEach(function(z){ if(z[0] === 0) return; var g = Math.abs(z[0]) * 4.5e-16, v1 = Math.abs(f(z[0] + z[1] * g)), v2 = Math.abs(f(z[0] + z[1] * 16 * g)); if(isFinite(v1) && v1 > 1.5 * v2 && v1 > 100) lost += 2 * v1 * g; });
   var poor = !isFinite(r.v) || !(r.err <= (nested ? 1e-6 : 1e-11) * (1 + Math.abs(r.v)));
   /* a single integral is always cross-checked, because tanh-sinh can miss a narrow feature and still report a tiny error */
   if(poor || !nested){ var g = ntGK(f, lo, hi); if(g && (poor || Math.abs(g.v - r.v) > 1e-11 * (1 + Math.abs(g.v)))) return {v:sgn * g.v, err:g.err, adaptive:true}; }
@@ -7981,6 +7981,30 @@ function ntOscillatory(Bn, allv, v, Bf, xs, a){
   if(bv === null || !isFinite(bv) || !(best < 1e-8 * (1 + Math.abs(bv)))) return null;
   var est = [bv], bi = 0, bd = best;
   return {v:bv, err:Math.max(best, 1e-15 * Math.abs(bv)), k:k, n:N};
+}
+/* definite integral whose integrand blows up at an end: 64-bit numbers cannot get close enough, so use decimal arithmetic.
+   Returns null unless the answer is verified to 13 figures, so a divergent integral never produces a number. */
+function ntPowerEnd(F, a, b){
+  /* a steep power such as x^(-0.95) at an end that is 0: substitute x = ±u^24, which flattens it. Fast, because 64-bit numbers reach very close to 0 */
+  var s = a === 0 ? 1 : b === 0 ? -1 : 0; if(!s || !(b > a)) return null;
+  var r = ntIntegrate(function(u){ var x = Math.pow(u, 24); return x === 0 ? 0 : F(s * x) * 24 * Math.pow(u, 23); }, 0, Math.pow(b - a, 1 / 24));
+  return isFinite(r.v) && r.err <= 1e-11 * (1 + Math.abs(r.v)) ? {v:r.v, err:r.err} : null;
+}
+function ntExactEnds(body, v, aTxt, bTxt){
+  var old = {p:PREC, a:ANGLE};
+  try{
+    var src = v === "x" ? body : (/\bx\b/.test(body) ? null : body.replace(new RegExp("\\b" + v + "\\b", "g"), "x"));
+    if(src === null) return null;
+    ANGLE = "RAD"; PREC = 45;
+    var node = astParse(src), ctx = {ans:ZERO, mem:ZERO, vars:{}};
+    function bound(t){ return evaluate(String(t).replace(/π/g, "pi").replace(/−/g, "-"), ctx); }
+    var A = bound(aTxt), B = bound(bTxt); if(!isDec(A) || !isDec(B) || dCmp(A, B) >= 0) return null;
+    var f = aCompile(node), one = romberg(function(x){ return f(x); }, A, B, 18), two = romberg(function(x){ return f(x); }, A, B, 30);
+    PREC = 45;
+    var x1 = toNum(one.v), x2 = toNum(two.v), e = Math.abs(toNum(two.err));
+    function good(p, q, er2){ return isFinite(q) && er2 <= 1e-13 * (1 + Math.abs(q)) && Math.abs(p - q) <= 1e-13 * (1 + Math.abs(q)); }
+    return good(x1, x2, e) ? {v:x2, err:Math.max(e, Math.abs(x1 - x2))} : null;
+  } catch(er){ return null; } finally { PREC = old.p; ANGLE = old.a; }
 }
 function scNat(text){
   var src = kkNorm(text), low = src.toLowerCase().replace(/\s+/g, " "), out = [], m;
@@ -8168,7 +8192,7 @@ function scNat(text){
     /* limits: "x from a to b" (possibly several variables) */
     var lims = [], lrx = /\b([a-z])\s+from\s+([^,;]+?)\s+to\s+([^,;]+?)(?=\s*(?:,|;|\band\b|$|\bwith\b|\bwhere\b))/gi, lm;
     while((lm = lrx.exec(src))) lims.push({v:lm[1], a:lm[2].trim(), b:lm[3].trim()});
-    if(!lims.length){ var l1 = /\bfrom\s+(.+?)\s+to\s+(.+?)(?:\s*$|\s+(?:with|where|and)\b|[.,;])/i.exec(src); if(l1) lims.push({v:null, a:l1[1].trim(), b:l1[2].trim()}); }
+    if(!lims.length){ var l1 = /\bfrom\s+(.+?)\s+to\s+(.+?)(?:\s*$|\s+(?:with|where|and)\b|[,;]|\.(?!\d))/i.exec(src); if(l1) lims.push({v:null, a:l1[1].trim(), b:l1[2].trim()}); }
     if(!lims.length){ var l2 = /[\[(]\s*([^,\]]+?)\s*,\s*([^\]\)]+?)\s*[\])]\s*$/.exec(src.trim()); if(l2 && /integr/.test(low)) lims.push({v:null, a:l2[1], b:l2[2]}); }
     var vl = ntVars(body); if(lims.length && lims[0].v === null) lims[0].v = vl.indexOf("x") >= 0 ? "x" : vl[0];
     var dvs = []; var dm4 = /(?:^|\s)d([a-z])(?=\s|$|\b)/g, dd2; var tail = src.replace(/\bfrom\b.*$/i, ""); while((dd2 = dm4.exec(tail))) dvs.push(dd2[1]);
@@ -8204,6 +8228,15 @@ function scNat(text){
     var val, errEst = 0;
     if(ivars.length === 1){
       var r1 = ntIntegrate(function(t){ xs[allv.indexOf(ivars[0])] = t; return Bf(xs); }, LB[0].a(xs), LB[0].b(xs)); val = r1.v; errEst = r1.err;
+      var exactEnds = false, la = LB[0].a(xs), lb = LB[0].b(xs);
+      if(isFinite(la) && isFinite(lb) && (r1.lost > 1e-12 * (1 + Math.abs(val)) || !isFinite(val) || errEst > 1e-6 * (1 + Math.abs(val)))){
+        var iv = allv.indexOf(ivars[0]), ends = false; xs[iv] = la; if(!isFinite(Bf(xs))) ends = true; xs[iv] = lb; if(!isFinite(Bf(xs))) ends = true; if(r1.lost > 0) ends = true;
+        var F1 = function(t){ xs[iv] = t; return Bf(xs); };
+        var hi2 = ends ? ntPowerEnd(F1, la, lb) : null, bySub = !!hi2;
+        /* decimal arithmetic is slow, so it is used only where the quick method settled and merely could not reach the end */
+        if(!hi2 && ends && r1.lost > 0 && errEst <= 1e-2 * (1 + Math.abs(val))) hi2 = ntExactEnds(body, ivars[0], LB[0].at, LB[0].bt);
+        if(hi2){ val = hi2.v; errEst = hi2.err; r1.lost = 0; exactEnds = true; out.push({k:"step", t:bySub ? "The integrand blows up at the end x = 0, so the substitution x = u^24 was used to flatten it before integrating." : "The integrand blows up at an end of the range, so it was computed in decimal arithmetic (tanh–sinh with points extremely close to that end) and checked at two different precisions."}); }
+      }
       if(r1.lost > 1e-12 * (1 + Math.abs(val))) out.push({k:"note", t:"Accuracy warning: the integrand is singular at an end of the range away from zero, where 64-bit numbers cannot get close enough. The error may be about " + ocExp(r1.lost) + ", so later digits are not reliable. Substituting so that the singular point is at 0 gives full accuracy."});
       if(r1.adaptive) out.push({k:"step", t:"The range was subdivided adaptively (Gauss–Kronrod 7/15), refining wherever the integrand changes fastest."});
       var impr = !isFinite(LB[0].a(xs)) || !isFinite(LB[0].b(xs)); var sing = false; try{ var aa = LB[0].a(xs), bb = LB[0].b(xs); if(isFinite(aa)){ xs[allv.indexOf(ivars[0])] = aa; if(!isFinite(Bf(xs))) sing = true; } if(isFinite(bb)){ xs[allv.indexOf(ivars[0])] = bb; if(!isFinite(Bf(xs))) sing = true; } }catch(e6){}
@@ -8223,7 +8256,7 @@ function scNat(text){
     if(ivars.length === 1){
       /* independent check with different method: Gauss-Legendre composite when proper */
       var a1 = LB[0].a(xs), b1 = LB[0].b(xs);
-      if(isFinite(a1) && isFinite(b1)){ var n2 = 4000, h2 = (b1 - a1) / n2, sm = 0, ik; for(ik = 0; ik <= n2; ik++){ xs[allv.indexOf(ivars[0])] = a1 + ik * h2; var fv2 = Bf(xs); if(!isFinite(fv2)){ sm = NaN; break; } sm += (ik === 0 || ik === n2 ? 1 : ik % 2 ? 4 : 2) * fv2; } sm *= h2 / 3; if(isFinite(sm)) out.push({k:"note", t:"Verification by Simpson's rule (4000 intervals): " + ocF(sm, 10) + " (difference " + ocExp(sm - val) + ")."}); }
+      if(isFinite(a1) && isFinite(b1) && !exactEnds){ var n2 = 4000, h2 = (b1 - a1) / n2, sm = 0, ik; for(ik = 0; ik <= n2; ik++){ xs[allv.indexOf(ivars[0])] = a1 + ik * h2; var fv2 = Bf(xs); if(!isFinite(fv2)){ sm = NaN; break; } sm += (ik === 0 || ik === n2 ? 1 : ik % 2 ? 4 : 2) * fv2; } sm *= h2 / 3; if(isFinite(sm)) out.push({k:"note", t:"Verification by Simpson's rule (4000 intervals): " + ocF(sm, 10) + " (difference " + ocExp(sm - val) + ")."}); }
       out.push({k:"note", t:"Estimated quadrature error: " + ocExp(errEst) + "."});
     }
     return {lines:out};
@@ -10814,6 +10847,13 @@ function solvePipeline(text){
   var pfl = null; try{ pfl = scProseFail(text); }catch(pfe){ pfl = null; } if(pfl) return {lines:pfl};
   return null;
 }
+/* Precision and angle mode are engine-wide settings. Some solvers change them while they work, so each of those is wrapped:
+   whatever happens inside (including an error), the caller gets its own settings back. */
+function ntScoped(fn){ return function(){ var p = PREC, a = ANGLE; try{ return fn.apply(this, arguments); } finally { PREC = p; ANGLE = a; } }; }
+cEvalDec = ntScoped(cEvalDec); cEvalAst = ntScoped(cEvalAst); romberg = ntScoped(romberg); findRoots = ntScoped(findRoots); calculusProblem = ntScoped(calculusProblem);
+evaluate = ntScoped(evaluate); scSolve = ntScoped(scSolve); scGSample = ntScoped(scGSample); scGraph = ntScoped(scGraph); scNumFn = ntScoped(scNumFn); scMotion = ntScoped(scMotion);
+ntExactEnds = ntScoped(ntExactEnds); tbKBig = ntScoped(tbKBig); scAstro = ntScoped(scAstro); hpNewton = ntScoped(hpNewton); hpComplexRoots = ntScoped(hpComplexRoots); scStudy = ntScoped(scStudy); scCalcPhys = ntScoped(scCalcPhys);
+solvePipeline = ntScoped(solvePipeline);
 if(typeof importScripts === "function" && typeof document === "undefined"){
   self.onmessage = function(e){
     var d = e.data, res = null;
