@@ -36,11 +36,21 @@ const CASES = [
   ['integrate(x^(-0.9)) from 0 to 1', value('10.000000000000')],
   ['integrate(x^(-0.95)) from 0 to 1', value('20.000000000000')],
   ['integrate((-x)^(-0.9)) from -1 to 0', value('10.000000000000')],
+  // too slow for sampling: solved by exact antiderivative
+  ['integrate(x^(-0.999)) from 0 to 1', value('1000.000000000000')],
+  ['integrate(1/(x*ln(x)^2)) from 0 to 0.5', value('1.442695040889')],
+  ['integrate(1/(t*ln(t)^2), t, 0, 0.5)', value('1.442695040889')],
+  ['integrate(1/(x*ln(x)^2)) from 2 to inf', value('1.442695040889')],
+  ['integrate(x^(-1.001)) from 1 to inf', value('1000.000000000000')],
   // divergent integrals must not produce a number
   ['integrate(1/x) from 0 to 1', 'did not converge'],
   ['integrate(1/(1-x)) from 0 to 1', 'did not converge'],
   ['integrate(x^(-1.001)) from 0 to 1', 'did not converge'],
   ['integrate(tan(x)) from 0 to pi/2', 'did not converge'],
+  ['integrate(1/(x-0.3)^2) from 0 to 1', 'did not converge'],
+  ['integrate(1/(x*ln(x))) from 0 to 0.5', 'did not converge'],
+  ['integrate(1/(x*ln(x)^2)) from 0 to 2', 'did not converge'],
+  ['integrate(x^(-0.999)) from 1 to inf', 'did not converge'],
   ['integrate(1/x) from 1 to inf', 'did not converge'],
   ['integrate(1/x^2) from -1 to 1', 'did not converge']
 ];

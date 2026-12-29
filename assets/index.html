@@ -8006,6 +8006,48 @@ function ntExactEnds(body, v, aTxt, bTxt){
     return good(x1, x2, e) ? {v:x2, err:Math.max(e, Math.abs(x1 - x2))} : null;
   } catch(er){ return null; } finally { PREC = old.p; ANGLE = old.a; }
 }
+/* When sampling cannot settle: put the limits into an exact antiderivative.
+   It is accepted only if (1) numerical integration agrees with it piece by piece all the way towards both ends, which rules out
+   a break inside the range, and (2) it visibly approaches a finite value at each end, which rules out a divergent integral. */
+function ntByFormula(body, v, Bf1, a, b){
+  if(!(a < b)) return null;
+  var src = v === "x" ? body : (/\bx\b/.test(body) ? null : body.replace(new RegExp("\\b" + v + "\\b", "g"), "x"));
+  if(src === null) return null;
+  var res; try{ res = scInt2(src); }catch(e){ res = null; } if(!res) return null;
+  var Fc; try{ Fc = nxCompile(nxParse(String(res.text).replace(/\bln\s*\|\s*([^|]*)\|/g, "ln(abs($1))"), ["x"])); }catch(e2){ return null; }
+  function F(x){ return Fc([x]); }
+  var fa = isFinite(a), fb = isFinite(b), pts = [], L = fa && fb ? b - a : 1, i;
+  var near = [1e-10, 1e-7, 1e-5, 1e-3, 0.05, 0.3], far = [1, 10, 1e2, 1e4, 1e6];
+  if(fa) near.forEach(function(k){ pts.push(a + k * L); });
+  if(fb) near.forEach(function(k){ pts.push(b - k * L); });
+  if(!fa) far.forEach(function(k){ pts.push((fb ? b : 0) - k); });
+  if(!fb) far.forEach(function(k){ pts.push((fa ? a : 0) + k); });
+  if(!fa && !fb) pts.push(0);
+  pts.sort(function(p, q){ return p - q; });
+  for(i = 0; i + 1 < pts.length; i++){
+    var lo = pts[i], hi = pts[i + 1]; if(!(hi > lo)) continue;
+    var num = ntIntegrate(Bf1, lo, hi), dF = F(hi) - F(lo), size = Math.abs(F(hi)) + Math.abs(F(lo));
+    if(!isFinite(num.v) || !isFinite(dF) || Math.abs(num.v - dF) > 1e-8 * (1 + Math.abs(dF)) + 1e-12 * size) return null;
+  }
+  function end(e, dir){ /* value of F approached at this end, from inside the range */
+    var xs, i;
+    if(!isFinite(e)) xs = [1e20, 1e80, 1e160, 1e300].map(function(k){ return e > 0 ? k : -k; });
+    else if(e === 0) xs = [1e-20, 1e-80, 1e-160, 1e-300].map(function(k){ return dir * k; });
+    else xs = [1e-4, 1e-7, 1e-10, 1e-13].map(function(k){ return e + dir * k * Math.max(1, Math.abs(e)); });
+    var at = F(e), y = xs.map(F);
+    if(y.some(function(q){ return !isFinite(q); })) return null;
+    if(!isFinite(at)){ /* formula like x*ln(x) has no value at the point itself: the samples must have settled */
+      if(at === at) return null; /* plus or minus infinity: divergent */
+      return Math.abs(y[3] - y[2]) <= 1e-13 * (1 + Math.abs(y[3])) ? y[3] : null;
+    }
+    var d = y.map(function(q){ return Math.abs(q - at); }), tiny = 1e-12 * (1 + Math.abs(at));
+    for(i = 1; i < d.length; i++) if(!(d[i] <= tiny || d[i] < 0.999 * d[i - 1])) return null;
+    return at;
+  }
+  var va = end(a, 1), vb = end(b, -1);
+  if(va === null || vb === null || !isFinite(vb - va)) return null;
+  return {v:vb - va, F:res.text};
+}
 function scNat(text){
   var src = kkNorm(text), low = src.toLowerCase().replace(/\s+/g, " "), out = [], m;
   /* ---- limits ---- */
@@ -8247,7 +8289,15 @@ function scNat(text){
         if(osc){ val = osc.v; errEst = osc.err; out.push({k:"step", t:"The integrand oscillates with angular frequency " + ocF(osc.k, 8) + " and decays slowly, so it converges only conditionally. It was integrated over successive half-periods (" + ocF(Math.PI / osc.k, 8) + " long, " + osc.n + " of them) and the alternating partial sums were accelerated by repeated averaging (Euler transform). The half-period contributions alternate in sign and shrink, which is the condition for this to be valid."}); out.push({k:"ans", t:"value = " + ocF(val, 12) + (ntIdent(val) ? "   (recognised as " + ntIdent(val) + ")" : "")}); out.push({k:"note", t:"Estimated error " + ocExp(errEst) + " (difference between the last two accelerated estimates). This is a numerical acceleration, not a proof of convergence; the tail beyond the last half-period is estimated, not integrated."}); return {lines:out}; }
       }
       if(!isFinite(val) || errEst > 1e-6 * (1 + Math.abs(val))){
-        out.push({k:"err", t:"The integral did not converge numerically" + (isFinite(val) ? " (estimated error " + ocExp(errEst) + ")" : "") + ". It may diverge, have a non-integrable singularity, or only converge conditionally (like sin(x)/x on [0, ∞)), which this method cannot sum reliably. No value is reported."});
+        var iF = allv.indexOf(ivars[0]), viaF = null;
+        try{ viaF = ntByFormula(body, ivars[0], function(t){ xs[iF] = t; return Bf(xs); }, LB[0].a(xs), LB[0].b(xs)); }catch(ef){ viaF = null; }
+        if(viaF){
+          out.push({k:"step", t:"Sampling the area does not settle here, so the limits were put into an exact antiderivative instead: F(x) = " + viaF.F + (ivars[0] === "x" ? "" : "  (x stands for " + ivars[0] + ")")});
+          out.push({k:"ans", t:"value = " + ocF(viaF.v, 12) + (ntIdent(viaF.v) ? "   (recognised as " + ntIdent(viaF.v) + ")" : "")});
+          out.push({k:"note", t:"Checked: numerical integration agrees with F on pieces of the range approaching each end, and F approaches a finite value at both ends."});
+          return {lines:out};
+        }
+        out.push({k:"err", t:"The integral did not converge numerically" + (isFinite(val) ? " (estimated error " + ocExp(errEst) + ")" : "") + ". It may diverge, have a non-integrable singularity, or only converge conditionally (like sin(x)/x on [0, ∞)), which this method cannot sum reliably. An answer may still exist if it approaches the end very slowly. No value is reported."});
         return {lines:out};
       }
     } else { val = nest(0); if(!isFinite(val)) return {lines:out.concat([{k:"err", t:"The multiple integral could not be evaluated (non-finite values)."}])}; errEst = NaN; }
@@ -11955,6 +12005,20 @@ function i2Integ(a, depth){
   if(a.k === "pow" && !i2Const(a.b) && i2Const(a.a)){ lin = i2Lin(a.b); var bs = i2Ev(a.a, 0); if(lin && bs > 0 && Math.abs(bs - 1) > 1e-12){ var uu = "(" + i2Num(lin.a) + "*x+" + i2Num(lin.b) + ")"; return (a.a.k === "c" ? "exp(" + uu + ")" : i2T(a.a) + "^" + uu + "/ln" + i2T(a.a)) + "/" + (a.a.k === "c" ? i2Num(lin.a) : i2Num(lin.a)); } }
   /* quotients and square roots of a quadratic / linear */
   var num = [], den = []; i2Flat(a, num, den);
+  (function(){ /* c * ln(x)^m / x */
+    var c = 1, xp = 0, lp = 0, ok = true;
+    function take(f, s){
+      if(!nxDep(f, 0)){ var k = i2Ev(f, 0); if(s > 0) c *= k; else c /= k; return; }
+      if(f.k === "v"){ xp += s; return; }
+      if(f.k === "fn" && f.n === "ln" && f.a.k === "v"){ lp += s; return; }
+      if(f.k === "pow" && !nxDep(f.b, 0)){ var e = i2Ev(f.b, 0); if(f.a.k === "v"){ xp += s * e; return; } if(f.a.k === "fn" && f.a.n === "ln" && f.a.a.k === "v"){ lp += s * e; return; } }
+      if(f.k === "mul"){ take(f.a, s); take(f.b, s); return; }
+      ok = false;
+    }
+    num.forEach(function(f){ take(f, 1); }); den.forEach(function(f){ take(f, -1); });
+    if(ok && xp === -1 && lp !== 0 && isFinite(c)) q = Math.abs(lp + 1) < 1e-12 ? i2Num(c) + "*ln(abs(ln(x)))" : i2Num(c / (lp + 1)) + "*ln(x)^" + i2Num(lp + 1);
+  })();
+  if(typeof q === "string") return q;
   if(a.k === "div" && nxDep(a.b, 0)){ var qr = i2Quartic(a.a, a.b); if(qr !== null) return qr; }
   /* 1/(quadratic or linear), (px+q)/(quadratic) */
   if(den.length === 1 && !den[0].k.match(/^(?:fn)$/)){
