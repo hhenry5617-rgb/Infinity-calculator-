@@ -7884,7 +7884,7 @@ function ntObj(text){ /* find f(x,..)=expr or "of EXPR" */
   return null;
 }
 function ntFmt(v){ return ocF(v, 12); }
-var NT_CONSTS = [["π", Math.PI], ["π²", Math.PI * Math.PI], ["√2", Math.SQRT2], ["√3", Math.sqrt(3)], ["ln 2", Math.LN2], ["e", Math.E], ["ln 3", Math.log(3)], ["γ", 0.5772156649015329], ["√π", Math.sqrt(Math.PI)], ["π√2", Math.PI * Math.SQRT2], ["π/√3", Math.PI / Math.sqrt(3)]];
+var NT_CONSTS = [["π", Math.PI], ["π²", Math.PI * Math.PI], ["π⁴", Math.pow(Math.PI, 4)], ["√2", Math.SQRT2], ["√3", Math.sqrt(3)], ["ln 2", Math.LN2], ["e", Math.E], ["ln 3", Math.log(3)], ["γ", 0.5772156649015329], ["√π", Math.sqrt(Math.PI)], ["π√2", Math.PI * Math.SQRT2], ["π/√3", Math.PI / Math.sqrt(3)]];
 function ntIdent(v){
   if(!isFinite(v)) return null;
   var f = ocFrac(v); if(f && f.indexOf("/") < 0 && Math.abs(parseInt(f, 10)) < 1e6) return f.replace("-", "−");
@@ -7900,7 +7900,8 @@ function ntTS(f, a, b){
     for(k = -kmax; k <= kmax; k++){
       if(level > 0 && k % 2 === 0) continue;
       var t = k * h, u = Math.PI / 2 * Math.sinh(t), x = Math.tanh(u), w = Math.PI / 2 * Math.cosh(t) / Math.pow(Math.cosh(u), 2);
-      var xd = hw * x, xx = c + xd; if(xx <= a || xx >= b) continue;
+      /* measure from the nearer end: c + hw*tanh(u) rounds away points very close to it, which loses the area under an endpoint singularity */
+      var gap = 2 * hw / (Math.exp(2 * Math.abs(u)) + 1), xx = u < 0 ? a + gap : b - gap; if(xx <= a || xx >= b) continue;
       var fv = f(xx); if(!isFinite(fv)) { if(Math.abs(w) < 1e-12) continue; return {v:NaN, err:Infinity}; }
       sum += w * fv;
     }
@@ -7912,7 +7913,35 @@ function ntTS(f, a, b){
   }
   return {v:best, err:err};
 }
-function ntIntegrate(F, a, b){
+/* adaptive Gauss-Kronrod (7/15 points): bisects whichever piece has the largest error until the total is small */
+var GK_X = [0.991455371120812639, 0.949107912342758525, 0.864864423359769073, 0.741531185599394440, 0.586087235467691130, 0.405845151377397167, 0.207784955007898468, 0];
+var GK_W = [0.022935322010529225, 0.063092092629978553, 0.104790010322250184, 0.140653259715525919, 0.169004726639267903, 0.190350578064785410, 0.204432940075298892, 0.209482141084727828];
+var G7_W = [0.129484966168869693, 0.279705391489276668, 0.381830050505118945, 0.417959183673469388];
+function ntGKPanel(f, a, b){
+  var c = (a + b) / 2, h = (b - a) / 2, K = 0, G = 0, A = 0, i, j, x, v, w;
+  for(i = 0; i < 8; i++) for(j = 0; j < (i === 7 ? 1 : 2); j++){
+    x = c + (j ? -1 : 1) * h * GK_X[i]; v = f(x); if(!isFinite(v)) v = f(x + h * 1e-9); if(!isFinite(v)) return null;
+    w = GK_W[i] * v; K += w; A += Math.abs(w); if(i % 2 === 1) G += G7_W[(i - 1) / 2] * v;
+  }
+  return {a:a, b:b, v:K * h, e:Math.abs((K - G) * h), m:A * Math.abs(h)};
+}
+function ntGK(f, a, b){
+  if(!(b > a)) return null;
+  var P = [], i, n = 32, q, m, l, r, v, e, size, worst, tol;
+  for(i = 0; i < n; i++){ q = ntGKPanel(f, a + (b - a) * i / n, i === n - 1 ? b : a + (b - a) * (i + 1) / n); if(!q) return null; P.push(q); }
+  for(;;){
+    v = 0; e = 0; size = 0; worst = 0;
+    for(i = 0; i < P.length; i++){ v += P[i].v; e += P[i].e; size += P[i].m; if(P[i].e > P[worst].e) worst = i; }
+    tol = Math.max(1e-13 * Math.abs(v), 1e-15 * size, 1e-300);
+    if(e <= tol) return {v:v, err:e};
+    if(P.length >= 1500) break;
+    q = P[worst]; m = (q.a + q.b) / 2; if(!(m > q.a && m < q.b) || q.b - q.a < 1e-12 * (b - a)) break;
+    l = ntGKPanel(f, q.a, m); r = ntGKPanel(f, m, q.b); if(!l || !r) return null;
+    P[worst] = l; P.push(r);
+  }
+  return e <= 1e-11 * (Math.abs(v) + 1e-3) ? {v:v, err:e} : null;
+}
+function ntIntegrate(F, a, b, nested){
   /* F: function of one variable; handles infinite limits by substitution */
   var f, lo, hi, sgn = 1;
   if(a > b){ var t = a; a = b; b = t; sgn = -1; }
@@ -7920,7 +7949,13 @@ function ntIntegrate(F, a, b){
   else if(b === Infinity){ f = function(t){ var x = a + t / (1 - t); return F(x) / Math.pow(1 - t, 2); }; lo = 0; hi = 1; }
   else if(a === -Infinity){ f = function(t){ var x = b - t / (1 - t); return F(x) / Math.pow(1 - t, 2); }; lo = 0; hi = 1; }
   else { f = F; lo = a; hi = b; }
-  var r = ntTS(f, lo, hi); return {v:sgn * r.v, err:r.err};
+  var r = ntTS(f, lo, hi);
+  /* at a singular end that is not zero, the closest representable points still leave a small piece uncounted */
+  var lost = 0; [[lo, 1], [hi, -1]].forEach(function(z){ if(z[0] === 0) return; var g = Math.abs(z[0]) * 4.5e-16, v1 = Math.abs(f(z[0] + z[1] * g)), v2 = Math.abs(f(z[0] + z[1] * 16 * g)); if(isFinite(v1) && v1 > 1.5 * v2 && v1 > 100) lost += 2 * v1 * g; });
+  var poor = !isFinite(r.v) || !(r.err <= (nested ? 1e-6 : 1e-11) * (1 + Math.abs(r.v)));
+  /* a single integral is always cross-checked, because tanh-sinh can miss a narrow feature and still report a tiny error */
+  if(poor || !nested){ var g = ntGK(f, lo, hi); if(g && (poor || Math.abs(g.v - r.v) > 1e-11 * (1 + Math.abs(g.v)))) return {v:sgn * g.v, err:g.err, adaptive:true}; }
+  return {v:sgn * r.v, err:Math.max(r.err, lost), lost:lost};
 }
 function ntParseLimit(s){
   s = s.trim().replace(/∞|infinity|inf\b/gi, "Infinity");
@@ -7946,6 +7981,72 @@ function ntOscillatory(Bn, allv, v, Bf, xs, a){
   if(bv === null || !isFinite(bv) || !(best < 1e-8 * (1 + Math.abs(bv)))) return null;
   var est = [bv], bi = 0, bd = best;
   return {v:bv, err:Math.max(best, 1e-15 * Math.abs(bv)), k:k, n:N};
+}
+/* definite integral whose integrand blows up at an end: 64-bit numbers cannot get close enough, so use decimal arithmetic.
+   Returns null unless the answer is verified to 13 figures, so a divergent integral never produces a number. */
+function ntPowerEnd(F, a, b){
+  /* a steep power such as x^(-0.95) at an end that is 0: substitute x = ±u^24, which flattens it. Fast, because 64-bit numbers reach very close to 0 */
+  var s = a === 0 ? 1 : b === 0 ? -1 : 0; if(!s || !(b > a)) return null;
+  var r = ntIntegrate(function(u){ var x = Math.pow(u, 24); return x === 0 ? 0 : F(s * x) * 24 * Math.pow(u, 23); }, 0, Math.pow(b - a, 1 / 24));
+  return isFinite(r.v) && r.err <= 1e-11 * (1 + Math.abs(r.v)) ? {v:r.v, err:r.err} : null;
+}
+function ntExactEnds(body, v, aTxt, bTxt){
+  var old = {p:PREC, a:ANGLE};
+  try{
+    var src = v === "x" ? body : (/\bx\b/.test(body) ? null : body.replace(new RegExp("\\b" + v + "\\b", "g"), "x"));
+    if(src === null) return null;
+    ANGLE = "RAD"; PREC = 45;
+    var node = astParse(src), ctx = {ans:ZERO, mem:ZERO, vars:{}};
+    function bound(t){ return evaluate(String(t).replace(/π/g, "pi").replace(/−/g, "-"), ctx); }
+    var A = bound(aTxt), B = bound(bTxt); if(!isDec(A) || !isDec(B) || dCmp(A, B) >= 0) return null;
+    var f = aCompile(node), one = romberg(function(x){ return f(x); }, A, B, 18), two = romberg(function(x){ return f(x); }, A, B, 30);
+    PREC = 45;
+    var x1 = toNum(one.v), x2 = toNum(two.v), e = Math.abs(toNum(two.err));
+    function good(p, q, er2){ return isFinite(q) && er2 <= 1e-13 * (1 + Math.abs(q)) && Math.abs(p - q) <= 1e-13 * (1 + Math.abs(q)); }
+    return good(x1, x2, e) ? {v:x2, err:Math.max(e, Math.abs(x1 - x2))} : null;
+  } catch(er){ return null; } finally { PREC = old.p; ANGLE = old.a; }
+}
+/* When sampling cannot settle: put the limits into an exact antiderivative.
+   It is accepted only if (1) numerical integration agrees with it piece by piece all the way towards both ends, which rules out
+   a break inside the range, and (2) it visibly approaches a finite value at each end, which rules out a divergent integral. */
+function ntByFormula(body, v, Bf1, a, b){
+  if(!(a < b)) return null;
+  var src = v === "x" ? body : (/\bx\b/.test(body) ? null : body.replace(new RegExp("\\b" + v + "\\b", "g"), "x"));
+  if(src === null) return null;
+  var res; try{ res = scInt2(src); }catch(e){ res = null; } if(!res) return null;
+  var Fc; try{ Fc = nxCompile(nxParse(String(res.text).replace(/\bln\s*\|\s*([^|]*)\|/g, "ln(abs($1))"), ["x"])); }catch(e2){ return null; }
+  function F(x){ return Fc([x]); }
+  var fa = isFinite(a), fb = isFinite(b), pts = [], L = fa && fb ? b - a : 1, i;
+  var near = [1e-10, 1e-7, 1e-5, 1e-3, 0.05, 0.3], far = [1, 10, 1e2, 1e4, 1e6];
+  if(fa) near.forEach(function(k){ pts.push(a + k * L); });
+  if(fb) near.forEach(function(k){ pts.push(b - k * L); });
+  if(!fa) far.forEach(function(k){ pts.push((fb ? b : 0) - k); });
+  if(!fb) far.forEach(function(k){ pts.push((fa ? a : 0) + k); });
+  if(!fa && !fb) pts.push(0);
+  pts.sort(function(p, q){ return p - q; });
+  for(i = 0; i + 1 < pts.length; i++){
+    var lo = pts[i], hi = pts[i + 1]; if(!(hi > lo)) continue;
+    var num = ntIntegrate(Bf1, lo, hi), dF = F(hi) - F(lo), size = Math.abs(F(hi)) + Math.abs(F(lo));
+    if(!isFinite(num.v) || !isFinite(dF) || Math.abs(num.v - dF) > 1e-8 * (1 + Math.abs(dF)) + 1e-12 * size) return null;
+  }
+  function end(e, dir){ /* value of F approached at this end, from inside the range */
+    var xs, i;
+    if(!isFinite(e)) xs = [1e20, 1e80, 1e160, 1e300].map(function(k){ return e > 0 ? k : -k; });
+    else if(e === 0) xs = [1e-20, 1e-80, 1e-160, 1e-300].map(function(k){ return dir * k; });
+    else xs = [1e-4, 1e-7, 1e-10, 1e-13].map(function(k){ return e + dir * k * Math.max(1, Math.abs(e)); });
+    var at = F(e), y = xs.map(F);
+    if(y.some(function(q){ return !isFinite(q); })) return null;
+    if(!isFinite(at)){ /* formula like x*ln(x) has no value at the point itself: the samples must have settled */
+      if(at === at) return null; /* plus or minus infinity: divergent */
+      return Math.abs(y[3] - y[2]) <= 1e-13 * (1 + Math.abs(y[3])) ? y[3] : null;
+    }
+    var d = y.map(function(q){ return Math.abs(q - at); }), tiny = 1e-12 * (1 + Math.abs(at));
+    for(i = 1; i < d.length; i++) if(!(d[i] <= tiny || d[i] < 0.999 * d[i - 1])) return null;
+    return at;
+  }
+  var va = end(a, 1), vb = end(b, -1);
+  if(va === null || vb === null || !isFinite(vb - va)) return null;
+  return {v:vb - va, F:res.text};
 }
 function scNat(text){
   var src = kkNorm(text), low = src.toLowerCase().replace(/\s+/g, " "), out = [], m;
@@ -8133,7 +8234,7 @@ function scNat(text){
     /* limits: "x from a to b" (possibly several variables) */
     var lims = [], lrx = /\b([a-z])\s+from\s+([^,;]+?)\s+to\s+([^,;]+?)(?=\s*(?:,|;|\band\b|$|\bwith\b|\bwhere\b))/gi, lm;
     while((lm = lrx.exec(src))) lims.push({v:lm[1], a:lm[2].trim(), b:lm[3].trim()});
-    if(!lims.length){ var l1 = /\bfrom\s+(.+?)\s+to\s+(.+?)(?:\s*$|\s+(?:with|where|and)\b|[.,;])/i.exec(src); if(l1) lims.push({v:null, a:l1[1].trim(), b:l1[2].trim()}); }
+    if(!lims.length){ var l1 = /\bfrom\s+(.+?)\s+to\s+(.+?)(?:\s*$|\s+(?:with|where|and)\b|[,;]|\.(?!\d))/i.exec(src); if(l1) lims.push({v:null, a:l1[1].trim(), b:l1[2].trim()}); }
     if(!lims.length){ var l2 = /[\[(]\s*([^,\]]+?)\s*,\s*([^\]\)]+?)\s*[\])]\s*$/.exec(src.trim()); if(l2 && /integr/.test(low)) lims.push({v:null, a:l2[1], b:l2[2]}); }
     var vl = ntVars(body); if(lims.length && lims[0].v === null) lims[0].v = vl.indexOf("x") >= 0 ? "x" : vl[0];
     var dvs = []; var dm4 = /(?:^|\s)d([a-z])(?=\s|$|\b)/g, dd2; var tail = src.replace(/\bfrom\b.*$/i, ""); while((dd2 = dm4.exec(tail))) dvs.push(dd2[1]);
@@ -8150,7 +8251,7 @@ function scNat(text){
       if(rc){ rc.forEach(function(l){ out.push(l); }); return {lines:out}; }
       return {lines:out.concat([{k:"err", t:"I could not find a closed-form antiderivative here. Give limits (from a to b) and I will integrate numerically."}])};
     }
-    function lim(sv){ var s = sv.replace(/∞|infinity/gi, "Infinity").replace(/π/g, "pi"); if(/^\+?Infinity$/i.test(s)) return Infinity; if(/^-Infinity$/i.test(s.replace("−", "-"))) return -Infinity; return s; }
+    function lim(sv){ var s = sv.replace(/−/g, "-").replace(/∞|\binfinity\b|\binf\b|\boo\b/gi, "Infinity").replace(/π/g, "pi").trim(), c = s.replace(/\s+/g, ""); if(/^\+?Infinity$/.test(c)) return Infinity; if(/^-Infinity$/.test(c)) return -Infinity; return s; }
     var LB = [], bad2 = null;
     lims.forEach(function(l){ try{ var a = lim(l.a), b = lim(l.b); LB.push({v:l.v, a:typeof a === "string" ? nxCompile(nxParse(a, allv)) : function(){ return a; }, b:typeof b === "string" ? nxCompile(nxParse(b, allv)) : function(){ return b; }, at:l.a, bt:l.b}); }catch(e){ bad2 = l.a + " … " + l.b + " (" + e.message + ")"; } });
     if(bad2) return {lines:out.concat([{k:"err", t:"I could not read the limits: " + bad2}])};
@@ -8163,12 +8264,23 @@ function scNat(text){
     function nest(level){
       if(level === orderIdx.length) return Bf(xs);
       var L = LB[orderIdx[level]], vi = allv.indexOf(L.v), a = L.a(xs), b = L.b(xs);
-      if(level === orderIdx.length - 1) return ntIntegrate(function(t){ xs[vi] = t; return Bf(xs); }, a, b).v;
-      return ntIntegrate(function(t){ xs[vi] = t; return nest(level + 1); }, a, b).v;
+      if(level === orderIdx.length - 1) return ntIntegrate(function(t){ xs[vi] = t; return Bf(xs); }, a, b, true).v;
+      return ntIntegrate(function(t){ xs[vi] = t; return nest(level + 1); }, a, b, true).v;
     }
     var val, errEst = 0;
     if(ivars.length === 1){
       var r1 = ntIntegrate(function(t){ xs[allv.indexOf(ivars[0])] = t; return Bf(xs); }, LB[0].a(xs), LB[0].b(xs)); val = r1.v; errEst = r1.err;
+      var exactEnds = false, la = LB[0].a(xs), lb = LB[0].b(xs);
+      if(isFinite(la) && isFinite(lb) && (r1.lost > 1e-12 * (1 + Math.abs(val)) || !isFinite(val) || errEst > 1e-6 * (1 + Math.abs(val)))){
+        var iv = allv.indexOf(ivars[0]), ends = false; xs[iv] = la; if(!isFinite(Bf(xs))) ends = true; xs[iv] = lb; if(!isFinite(Bf(xs))) ends = true; if(r1.lost > 0) ends = true;
+        var F1 = function(t){ xs[iv] = t; return Bf(xs); };
+        var hi2 = ends ? ntPowerEnd(F1, la, lb) : null, bySub = !!hi2;
+        /* decimal arithmetic is slow, so it is used only where the quick method settled and merely could not reach the end */
+        if(!hi2 && ends && r1.lost > 0 && errEst <= 1e-2 * (1 + Math.abs(val))) hi2 = ntExactEnds(body, ivars[0], LB[0].at, LB[0].bt);
+        if(hi2){ val = hi2.v; errEst = hi2.err; r1.lost = 0; exactEnds = true; out.push({k:"step", t:bySub ? "The integrand blows up at the end x = 0, so the substitution x = u^24 was used to flatten it before integrating." : "The integrand blows up at an end of the range, so it was computed in decimal arithmetic (tanh–sinh with points extremely close to that end) and checked at two different precisions."}); }
+      }
+      if(r1.lost > 1e-12 * (1 + Math.abs(val))) out.push({k:"note", t:"Accuracy warning: the integrand is singular at an end of the range away from zero, where 64-bit numbers cannot get close enough. The error may be about " + ocExp(r1.lost) + ", so later digits are not reliable. Substituting so that the singular point is at 0 gives full accuracy."});
+      if(r1.adaptive) out.push({k:"step", t:"The range was subdivided adaptively (Gauss–Kronrod 7/15), refining wherever the integrand changes fastest."});
       var impr = !isFinite(LB[0].a(xs)) || !isFinite(LB[0].b(xs)); var sing = false; try{ var aa = LB[0].a(xs), bb = LB[0].b(xs); if(isFinite(aa)){ xs[allv.indexOf(ivars[0])] = aa; if(!isFinite(Bf(xs))) sing = true; } if(isFinite(bb)){ xs[allv.indexOf(ivars[0])] = bb; if(!isFinite(Bf(xs))) sing = true; } }catch(e6){}
       if(impr || sing) out.push({k:"step", t:"This is an improper integral (" + (impr ? "infinite limit" : "integrand undefined at an endpoint") + "). It is evaluated with the tanh–sinh rule, which handles endpoint singularities and infinite ranges, and convergence is tested."});
       if((!isFinite(val) || errEst > 1e-6 * (1 + Math.abs(val))) && ivars.length === 1 && LB[0].b(xs) === Infinity && isFinite(LB[0].a(xs))){
@@ -8177,7 +8289,15 @@ function scNat(text){
         if(osc){ val = osc.v; errEst = osc.err; out.push({k:"step", t:"The integrand oscillates with angular frequency " + ocF(osc.k, 8) + " and decays slowly, so it converges only conditionally. It was integrated over successive half-periods (" + ocF(Math.PI / osc.k, 8) + " long, " + osc.n + " of them) and the alternating partial sums were accelerated by repeated averaging (Euler transform). The half-period contributions alternate in sign and shrink, which is the condition for this to be valid."}); out.push({k:"ans", t:"value = " + ocF(val, 12) + (ntIdent(val) ? "   (recognised as " + ntIdent(val) + ")" : "")}); out.push({k:"note", t:"Estimated error " + ocExp(errEst) + " (difference between the last two accelerated estimates). This is a numerical acceleration, not a proof of convergence; the tail beyond the last half-period is estimated, not integrated."}); return {lines:out}; }
       }
       if(!isFinite(val) || errEst > 1e-6 * (1 + Math.abs(val))){
-        out.push({k:"err", t:"The integral did not converge numerically" + (isFinite(val) ? " (estimated error " + ocExp(errEst) + ")" : "") + ". It may diverge, have a non-integrable singularity, or only converge conditionally (like sin(x)/x on [0, ∞)), which this method cannot sum reliably. No value is reported."});
+        var iF = allv.indexOf(ivars[0]), viaF = null;
+        try{ viaF = ntByFormula(body, ivars[0], function(t){ xs[iF] = t; return Bf(xs); }, LB[0].a(xs), LB[0].b(xs)); }catch(ef){ viaF = null; }
+        if(viaF){
+          out.push({k:"step", t:"Sampling the area does not settle here, so the limits were put into an exact antiderivative instead: F(x) = " + viaF.F + (ivars[0] === "x" ? "" : "  (x stands for " + ivars[0] + ")")});
+          out.push({k:"ans", t:"value = " + ocF(viaF.v, 12) + (ntIdent(viaF.v) ? "   (recognised as " + ntIdent(viaF.v) + ")" : "")});
+          out.push({k:"note", t:"Checked: numerical integration agrees with F on pieces of the range approaching each end, and F approaches a finite value at both ends."});
+          return {lines:out};
+        }
+        out.push({k:"err", t:"The integral did not converge numerically" + (isFinite(val) ? " (estimated error " + ocExp(errEst) + ")" : "") + ". It may diverge, have a non-integrable singularity, or only converge conditionally (like sin(x)/x on [0, ∞)), which this method cannot sum reliably. An answer may still exist if it approaches the end very slowly. No value is reported."});
         return {lines:out};
       }
     } else { val = nest(0); if(!isFinite(val)) return {lines:out.concat([{k:"err", t:"The multiple integral could not be evaluated (non-finite values)."}])}; errEst = NaN; }
@@ -8186,7 +8306,7 @@ function scNat(text){
     if(ivars.length === 1){
       /* independent check with different method: Gauss-Legendre composite when proper */
       var a1 = LB[0].a(xs), b1 = LB[0].b(xs);
-      if(isFinite(a1) && isFinite(b1)){ var n2 = 4000, h2 = (b1 - a1) / n2, sm = 0, ik; for(ik = 0; ik <= n2; ik++){ xs[allv.indexOf(ivars[0])] = a1 + ik * h2; var fv2 = Bf(xs); if(!isFinite(fv2)){ sm = NaN; break; } sm += (ik === 0 || ik === n2 ? 1 : ik % 2 ? 4 : 2) * fv2; } sm *= h2 / 3; if(isFinite(sm)) out.push({k:"note", t:"Verification by Simpson's rule (4000 intervals): " + ocF(sm, 10) + " (difference " + ocExp(sm - val) + ")."}); }
+      if(isFinite(a1) && isFinite(b1) && !exactEnds){ var n2 = 4000, h2 = (b1 - a1) / n2, sm = 0, ik; for(ik = 0; ik <= n2; ik++){ xs[allv.indexOf(ivars[0])] = a1 + ik * h2; var fv2 = Bf(xs); if(!isFinite(fv2)){ sm = NaN; break; } sm += (ik === 0 || ik === n2 ? 1 : ik % 2 ? 4 : 2) * fv2; } sm *= h2 / 3; if(isFinite(sm)) out.push({k:"note", t:"Verification by Simpson's rule (4000 intervals): " + ocF(sm, 10) + " (difference " + ocExp(sm - val) + ")."}); }
       out.push({k:"note", t:"Estimated quadrature error: " + ocExp(errEst) + "."});
     }
     return {lines:out};
@@ -10368,6 +10488,7 @@ function hpComplexRoots(C, digits){
   var saved = PREC, out = [];
   var dec = function(v){ var a = evaluate(sciNum(String(Math.abs(v))), {ans:ZERO, mem:ZERO, vars:{}}); return v < 0 ? dNeg(a) : a; };
   var cm = function(a, b){ return [hpOp("Ans-M", hpOp("Ans*M", a[0], b[0]), hpOp("Ans*M", a[1], b[1])), hpOp("Ans+M", hpOp("Ans*M", a[0], b[1]), hpOp("Ans*M", a[1], b[0]))]; };
+  try{
   for(i = 0; i < n; i++){
     var real = Math.abs(r[i][1]) < 1e-9 * (1 + Math.abs(r[i][0]));
     PREC = 40; var z = [dec(r[i][0]), real ? ZERO : dec(r[i][1])], p = digits + 12, levels = [];
@@ -10382,7 +10503,8 @@ function hpComplexRoots(C, digits){
     }
     PREC = saved; out.push({re:roundSig(z[0], digits), im:roundSig(z[1], digits), f:r[i]});
   }
-  PREC = saved; out.sort(function(a, b){ return (a.f[0] - b.f[0]) || (a.f[1] - b.f[1]); });
+  } finally { PREC = saved; }
+  out.sort(function(a, b){ return (a.f[0] - b.f[0]) || (a.f[1] - b.f[1]); });
   return out;
 }
 
@@ -10721,8 +10843,25 @@ function scSchool(text){
   if(/elasticity of (demand|supply)/.test(t)){ var qq = g("quantity(?: demanded| supplied)?[a-z ]*? (?:rises?|increases?|falls?|decreases?|changes?) (?:by )?#%"), pp = g("price (?:rises?|increases?|falls?|decreases?|changes?) (?:by )?#%"); if(has(qq, pp) && pp) return out("Price elasticity", ["E = % change in quantity / % change in price (size)"], "Elasticity = " + ssF(qq/pp) + (qq/pp > 1 ? " (elastic)" : qq/pp < 1 ? " (inelastic)" : " (unit elastic)")); }
   return null;
 }
+/* integrate(expr, x, a, b) | integrate(expr, a, b) | integrate(expr, x)  ->  the sentence form the solvers already read */
+function ntCallForm(text){
+  var t = String(text).trim(), m = /^integrate\s*\(/i.exec(t); if(!m) return text;
+  var depth = 0, i, c, parts = [], start = m[0].length, end = -1;
+  for(i = m[0].length - 1; i < t.length; i++){ c = t.charAt(i); if(c === "(" || c === "[" || c === "{") depth++; else if(c === ")" || c === "]" || c === "}"){ depth--; if(depth === 0){ parts.push(t.slice(start, i)); end = i; break; } } else if(c === "," && depth === 1){ parts.push(t.slice(start, i)); start = i + 1; } }
+  if(end !== t.length - 1 || parts.length < 2 || parts.length > 4) return text;
+  parts = parts.map(function(x){ return x.trim(); });
+  if(parts.some(function(x){ return !x; })) return text;
+  var v = null, a = null, b = null;
+  if(parts.length === 4){ if(!/^[a-z]$/.test(parts[1])) return text; v = parts[1]; a = parts[2]; b = parts[3]; }
+  else if(parts.length === 3){ a = parts[1]; b = parts[2]; }
+  else { if(!/^[a-z]$/.test(parts[1])) return text; v = parts[1]; }
+  if(a === null) return v === "x" ? "integrate(" + parts[0] + ")" : "integrate " + parts[0] + " d" + v;
+  function bound(x){ var y = x.replace(/−/g, "-").replace(/\s+/g, ""); return /^\+?(inf|infinity|∞|oo)$/i.test(y) ? "infinity" : /^-(inf|infinity|∞|oo)$/i.test(y) ? "-infinity" : x; }
+  return "integrate(" + parts[0] + ")" + (v && v !== "x" ? " for " + v : "") + " from " + bound(a) + " to " + bound(b);
+}
 function solvePipeline(text){
   text = String(text).replace(/(\d)ℯ/g, "$1*e").replace(/ℯ/g, "e");
+  text = ntCallForm(text);
   var r = null, o;
   function ok(x){ return x && x.lines; }
   try{ r = scAstro(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
@@ -10758,6 +10897,13 @@ function solvePipeline(text){
   var pfl = null; try{ pfl = scProseFail(text); }catch(pfe){ pfl = null; } if(pfl) return {lines:pfl};
   return null;
 }
+/* Precision and angle mode are engine-wide settings. Some solvers change them while they work, so each of those is wrapped:
+   whatever happens inside (including an error), the caller gets its own settings back. */
+function ntScoped(fn){ return function(){ var p = PREC, a = ANGLE; try{ return fn.apply(this, arguments); } finally { PREC = p; ANGLE = a; } }; }
+cEvalDec = ntScoped(cEvalDec); cEvalAst = ntScoped(cEvalAst); romberg = ntScoped(romberg); findRoots = ntScoped(findRoots); calculusProblem = ntScoped(calculusProblem);
+evaluate = ntScoped(evaluate); scSolve = ntScoped(scSolve); scGSample = ntScoped(scGSample); scGraph = ntScoped(scGraph); scNumFn = ntScoped(scNumFn); scMotion = ntScoped(scMotion);
+ntExactEnds = ntScoped(ntExactEnds); tbKBig = ntScoped(tbKBig); scAstro = ntScoped(scAstro); hpNewton = ntScoped(hpNewton); hpComplexRoots = ntScoped(hpComplexRoots); scStudy = ntScoped(scStudy); scCalcPhys = ntScoped(scCalcPhys);
+solvePipeline = ntScoped(solvePipeline);
 if(typeof importScripts === "function" && typeof document === "undefined"){
   self.onmessage = function(e){
     var d = e.data, res = null;
@@ -11808,6 +11954,40 @@ function i2Table(kind, u){ /* antiderivative of phi(u) w.r.t. u, as a string in 
   return null;
 }
 function i2PolyFit(a, maxd){ var f = nxCompile(a), xs = [0, 1, -1, 2, -2, 3, -3].slice(0, maxd + 2), n, deg; for(deg = 0; deg <= maxd; deg++){ var pts = xs.slice(0, deg + 1), A = pts.map(function(x){ var r = [], k; for(k = 0; k <= deg; k++) r.push(Math.pow(x, k)); return r; }), b = pts.map(function(x){ return f([x]); }); if(b.some(function(v){ return !isFinite(v); })) return null; var M = A.map(function(r, i){ return r.concat([b[i]]); }), i, j, k, ok = true; for(i = 0; i <= deg; i++){ var p = i; for(j = i + 1; j <= deg; j++) if(Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j; if(Math.abs(M[p][i]) < 1e-12){ ok = false; break; } var t = M[p]; M[p] = M[i]; M[i] = t; for(j = 0; j <= deg; j++) if(j !== i){ var fct = M[j][i] / M[i][i]; for(k = i; k <= deg + 1; k++) M[j][k] -= fct * M[i][k]; } } if(!ok) continue; var co = M.map(function(r, i2){ return r[deg + 1] / r[i2]; }); var good = [0.37, 1.9, -2.2, 2.7].every(function(x){ var v = f([x]), pv = 0, kk; for(kk = 0; kk <= deg; kk++) pv += co[kk] * Math.pow(x, kk); return isFinite(v) && Math.abs(v - pv) < 1e-9 * (1 + Math.abs(v)); }); if(good) return co; } return null; }
+/* constant written exactly where it is a fraction or a fraction of a small square root */
+function i2Surd(x){
+  var ks = [1, 2, 3, 5, 6, 7], i, q, p, y, k;
+  for(i = 0; i < ks.length; i++){ k = ks[i]; y = x / Math.sqrt(k); for(q = 1; q <= 48; q++){ p = Math.round(y * q); if(p !== 0 && Math.abs(p / q - y) < 1e-12 * Math.abs(y)){ var s = k === 1 ? String(p) : (p === 1 ? "" : p === -1 ? "-" : p + "*") + "sqrt(" + k + ")"; return "(" + s + (q === 1 ? "" : "/" + q) + ")"; } } }
+  return "(" + (+x.toPrecision(15)) + ")";
+}
+/* (cubic or lower)/(a x^4 + b x^2 + c): split into two quadratics, then logs and arctangents */
+function i2Quartic(N, D){
+  var f = nxCompile(N), g = nxCompile(D), near = function(u, v){ return Math.abs(u - v) <= 1e-9 * (1 + Math.abs(v)); };
+  var d0 = g([0]), d1 = g([1]), d2 = g([2]), a = (d2 - d0 - 4 * (d1 - d0)) / 12, b = d1 - d0 - a, c = d0;
+  if(![a, b, c].every(isFinite) || Math.abs(a) < 1e-12 || Math.abs(c) < 1e-12) return null;
+  if(![0.5, -1, -2, 3, -0.7].every(function(x){ return near(g([x]), a * x * x * x * x + b * x * x + c); })) return null;
+  var n0 = f([0]), p1 = f([1]), m1 = f([-1]), p2 = f([2]), n2 = (p1 + m1) / 2 - n0, odd = (p1 - m1) / 2, n3 = (p2 - n0 - 4 * n2 - 2 * odd) / 6, n1 = odd - n3;
+  if(![n0, n1, n2, n3].every(isFinite)) return null;
+  if(![-2, 3, 0.5, -0.7].every(function(x){ return near(f([x]), n3 * x * x * x + n2 * x * x + n1 * x + n0); })) return null;
+  n0 /= a; n1 /= a; n2 /= a; n3 /= a; var P = b / a, Q = c / a, parts = [];
+  function term(al, be, si, r){ /* (al x + be)/(x^2 + si x + r), irreducible or a pure x^2 + r */
+    var quad = "x^2" + (Math.abs(si) > 1e-12 ? "+" + i2Surd(si) + "*x" : "") + "+" + i2Surd(r), del = 4 * r - si * si, rest = be - al * si / 2;
+    if(Math.abs(al) > 1e-12) parts.push(i2Surd(al / 2) + "*ln(abs(" + quad + "))");
+    if(Math.abs(rest) <= 1e-12) return true;
+    if(del > 1e-12){ var w = Math.sqrt(del); parts.push(i2Surd(2 * rest / w) + "*atan((2*x" + (Math.abs(si) > 1e-12 ? "+" + i2Surd(si) : "") + ")/" + i2Surd(w) + ")"); return true; }
+    if(del < -1e-12 && Math.abs(si) <= 1e-12){ var z = Math.sqrt(-r); parts.push(i2Surd(rest / (2 * z)) + "*ln(abs((x-" + i2Surd(z) + ")/(x+" + i2Surd(z) + ")))"); return true; }
+    return false;
+  }
+  var disc = P * P - 4 * Q, ok;
+  if(disc < -1e-12){
+    var r = Math.sqrt(Q), si = Math.sqrt(2 * r - P), A = (n3 - (n2 - n0 / r) / si) / 2, C = n3 - A, B = (n0 / r - (n1 - r * n3) / si) / 2, E = n0 / r - B;
+    ok = term(A, B, si, r) && term(C, E, -si, r);
+  } else if(disc > 1e-12){
+    var s1 = (P + Math.sqrt(disc)) / 2, s2 = (P - Math.sqrt(disc)) / 2, A2 = (n1 - n3 * s1) / (s2 - s1), B2 = (n0 - n2 * s1) / (s2 - s1);
+    ok = term(A2, B2, 0, s1) && term(n3 - A2, n2 - B2, 0, s2);
+  } else return null;
+  return ok && parts.length ? parts.join("+") : null;
+}
 function i2Integ(a, depth){
   depth = depth || 0; if(depth > 8) return null;
   var r, lin, q;
@@ -11825,6 +12005,21 @@ function i2Integ(a, depth){
   if(a.k === "pow" && !i2Const(a.b) && i2Const(a.a)){ lin = i2Lin(a.b); var bs = i2Ev(a.a, 0); if(lin && bs > 0 && Math.abs(bs - 1) > 1e-12){ var uu = "(" + i2Num(lin.a) + "*x+" + i2Num(lin.b) + ")"; return (a.a.k === "c" ? "exp(" + uu + ")" : i2T(a.a) + "^" + uu + "/ln" + i2T(a.a)) + "/" + (a.a.k === "c" ? i2Num(lin.a) : i2Num(lin.a)); } }
   /* quotients and square roots of a quadratic / linear */
   var num = [], den = []; i2Flat(a, num, den);
+  (function(){ /* c * ln(x)^m / x */
+    var c = 1, xp = 0, lp = 0, ok = true;
+    function take(f, s){
+      if(!nxDep(f, 0)){ var k = i2Ev(f, 0); if(s > 0) c *= k; else c /= k; return; }
+      if(f.k === "v"){ xp += s; return; }
+      if(f.k === "fn" && f.n === "ln" && f.a.k === "v"){ lp += s; return; }
+      if(f.k === "pow" && !nxDep(f.b, 0)){ var e = i2Ev(f.b, 0); if(f.a.k === "v"){ xp += s * e; return; } if(f.a.k === "fn" && f.a.n === "ln" && f.a.a.k === "v"){ lp += s * e; return; } }
+      if(f.k === "mul"){ take(f.a, s); take(f.b, s); return; }
+      ok = false;
+    }
+    num.forEach(function(f){ take(f, 1); }); den.forEach(function(f){ take(f, -1); });
+    if(ok && xp === -1 && lp !== 0 && isFinite(c)) q = Math.abs(lp + 1) < 1e-12 ? i2Num(c) + "*ln(abs(ln(x)))" : i2Num(c / (lp + 1)) + "*ln(x)^" + i2Num(lp + 1);
+  })();
+  if(typeof q === "string") return q;
+  if(a.k === "div" && nxDep(a.b, 0)){ var qr = i2Quartic(a.a, a.b); if(qr !== null) return qr; }
   /* 1/(quadratic or linear), (px+q)/(quadratic) */
   if(den.length === 1 && !den[0].k.match(/^(?:fn)$/)){
     var D = den[0], N = i2Prod(num), ql = i2Quad(D), ll = i2Lin(D);

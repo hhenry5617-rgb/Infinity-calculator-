@@ -2,8 +2,8 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['.github/workflows/build.yml', 'build.sh', 'assets/**', 'src/**', 'res/**', 'AndroidManifest.xml']
+    branches: [main, 'fix/**']
+    paths: ['.github/workflows/build.yml', 'build.sh', 'assets/**', 'src/**', 'res/**', 'tests/**', 'AndroidManifest.xml']
 permissions:
   contents: write
 jobs:
@@ -11,11 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Test
+        run: node tests/integrals.test.js 2>&1 | tee build.log; test "${PIPESTATUS[0]}" -eq 0
       - name: Build
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         run: bash build.sh "$GITHUB_RUN_NUMBER" 2>&1 | tee build.log; test "${PIPESTATUS[0]}" -eq 0
       - name: Publish release
+        if: github.ref == 'refs/heads/main'   # other branches are built and tested, never released
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "v1.$GITHUB_RUN_NUMBER" out/InfinityCalculator.apk --title "Infinity Calculator 1.$GITHUB_RUN_NUMBER" --notes "Download InfinityCalculator.apk below and open it on your phone."
