@@ -9,9 +9,9 @@ rm -rf out && mkdir -p out/assets out/classes out/dex
 cp assets/index.html out/assets/index.html
 
 "$BT/aapt2" compile --dir res -o out/res.zip
-"$BT/aapt2" link -o out/base.apk -I "$PLAT" --manifest AndroidManifest.xml -A out/assets \
+"$BT/aapt2" link -o out/base.apk -I "$PLAT" --manifest AndroidManifest.xml -A out/assets --java out/gen \
   --min-sdk-version 23 --target-sdk-version 34 --version-code "$VERSION" --version-name "1.$VERSION" out/res.zip
-javac -source 8 -target 8 -classpath "$PLAT" -d out/classes src/MainActivity.java
+javac -source 8 -target 8 -classpath "$PLAT" -d out/classes src/MainActivity.java $(find out/gen -name R.java)
 "$BT/d8" --release --lib "$PLAT" --min-api 23 --output out/dex $(find out/classes -name '*.class')
 (cd out/dex && zip -q ../base.apk classes.dex)
 "$BT/zipalign" -f 4 out/base.apk out/aligned.apk

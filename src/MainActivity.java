@@ -4,6 +4,15 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -15,6 +24,9 @@ import java.io.InputStream;
 public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> pick;
+    private View splash;
+    private long started;
+    private static final long SPLASH_MIN_MS = 1200;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -31,6 +43,14 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return true; // the app never leaves its own page
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                long wait = SPLASH_MIN_MS - (SystemClock.uptimeMillis() - started);
+                view.postDelayed(new Runnable() {
+                    public void run() { hideSplash(); }
+                }, Math.max(0, wait));
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -50,9 +70,57 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        setContentView(web);
+        started = SystemClock.uptimeMillis();
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        splash = makeSplash();
+        root.addView(splash, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        // never leave the splash screen up, even if the page does not report that it has loaded
+        web.postDelayed(new Runnable() {
+            public void run() { hideSplash(); }
+        }, 8000);
         // a fixed https base address gives the page its own storage and lets its background worker run; nothing is fetched
         web.loadDataWithBaseURL("https://infinity.calculator/", page(), "text/html", "utf-8", null);
+    }
+
+    private int dp(int v) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    }
+
+    private View makeSplash() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(getResources().getColor(R.color.splash));
+        box.setClickable(true); // taps do not reach the page underneath while it loads
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.icon);
+        box.addView(icon, new LinearLayout.LayoutParams(dp(112), dp(112)));
+
+        box.addView(label("Infinity Calculator", 26, 0xFFFFFFFF, 20));
+        box.addView(label("Works fully offline", 14, 0xFF9AA7B2, 8));
+        return box;
+    }
+
+    private TextView label(String text, int size, int colour, int top) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(size);
+        t.setTextColor(colour);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(16), dp(top), dp(16), 0);
+        return t;
+    }
+
+    private void hideSplash() {
+        if (splash == null) return;
+        final View v = splash;
+        splash = null;
+        v.animate().alpha(0f).setDuration(250).withEndAction(new Runnable() {
+            public void run() { ((ViewGroup) v.getParent()).removeView(v); }
+        });
     }
 
     private String page() {

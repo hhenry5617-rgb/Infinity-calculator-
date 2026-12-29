@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash">#0E1216</color>
+    <!-- the window is already this colour while Android starts the app, so there is no flash before the splash screen -->
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/splash</item>
+    </style>
+</resources>
