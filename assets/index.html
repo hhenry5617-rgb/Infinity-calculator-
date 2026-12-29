@@ -10475,6 +10475,252 @@ function scHP(text){
   L.push(note); return {lines:L};
 }
 
+/* ===== School subjects: word questions from JSS/SS syllabuses. Each rule fires only when its topic words AND all its values are present. ===== */
+var SS_AW = {H:1.008,He:4.0026,Li:6.94,Be:9.0122,B:10.81,C:12.011,N:14.007,O:15.999,F:18.998,Ne:20.180,Na:22.990,Mg:24.305,Al:26.982,Si:28.085,P:30.974,S:32.06,Cl:35.45,Ar:39.95,K:39.098,Ca:40.078,Cr:51.996,Mn:54.938,Fe:55.845,Co:58.933,Ni:58.693,Cu:63.546,Zn:65.38,Br:79.904,Ag:107.87,Sn:118.71,I:126.90,Ba:137.33,Au:196.97,Hg:200.59,Pb:207.2};
+function ssF(x){ if(!isFinite(x)) return "undefined"; if(x === 0) return "0"; var a = Math.abs(x); if(a >= 1e12 || a < 1e-4){ var e = Math.floor(Math.log(a)/Math.LN10 + 1e-12), m = +(x/Math.pow(10,e)).toPrecision(8); if(Math.abs(m) >= 10){ m /= 10; e++; } return m + " × 10^" + e; } return String(+x.toPrecision(10)); }
+function ssFormula(f){ var st = [{}], re = /([A-Z][a-z]?)(\d*)|(\()|\)(\d*)/g, m, used = "", k, n, top;
+  while((m = re.exec(f))){ used += m[0]; if(m[1]){ if(!SS_AW[m[1]]) return null; top = st[st.length-1]; top[m[1]] = (top[m[1]] || 0) + (m[2] ? +m[2] : 1); } else if(m[3]) st.push({}); else { if(st.length < 2) return null; var g = st.pop(); n = m[4] ? +m[4] : 1; top = st[st.length-1]; for(k in g) top[k] = (top[k] || 0) + g[k]*n; } }
+  if(used !== f || st.length !== 1) return null; var M = 0; for(k in st[0]) M += SS_AW[k]*st[0][k]; return M ? {M:M, el:st[0]} : null; }
+function scSchool(text){
+  var raw = String(text).replace(/[−–]/g, "-").replace(/₂/g,"2").replace(/₃/g,"3").replace(/₄/g,"4").trim();
+  if(!raw || raw.length > 400 || /\n/.test(raw)) return null;
+  var s = raw.replace(/(\d)\s*[×x]\s*10\s*\^\s*\(?(-?\d+)\)?/g, "$1e$2").replace(/(^|[^(\d,.])(\d{1,3}(?:,\d{3})+)(?![\d,])/g, function(a,p,n){ return p + n.replace(/,/g,""); }).replace(/(₦|\bNGN\s*|\bN(?=\d))/g, "").replace(/°/g, " deg ").replace(/\s+/g, " ");
+  var t = s.toLowerCase().replace(/[?]+$/,"").replace(/\.$/,"");
+  var N = "(-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?)", m;
+  function R(p){ return new RegExp(p.replace(/#/g, N), "i"); }
+  function g(p){ var x = R(p).exec(t); return x ? +x[1] : null; }
+  function has(){ for(var i=0;i<arguments.length;i++) if(arguments[i] === null || arguments[i] === undefined || (typeof arguments[i] === "number" && !isFinite(arguments[i]))) return false; return true; }
+  function list(str){ var a = str.match(/-?\d+(?:\.\d+)?/g); return a ? a.map(Number) : []; }
+  function out(head, steps, ans){ var L = [{k:"head", t:head}]; steps.forEach(function(x){ L.push({k:"step", t:x}); }); (ans instanceof Array ? ans : [ans]).forEach(function(x){ L.push({k:"ans", t:x}); }); return {lines:L}; }
+  var PI = Math.PI, RAD = PI/180;
+  var reacts = /\b(react|reacts|reacted|reaction|produced|evolved|liberated|formed|decompos\w*|burn\w*|combust\w*|electroly\w*|heated)\b/.test(t);
+  var lenUnits = {}; (t.match(/\d ?(?:mm|cm|km|m|metres|meters)(?![a-z^\/])/g) || []).forEach(function(x){ lenUnits[x.replace(/[\d ]/g,"").replace(/^met.*/,"m")] = 1; });
+  var mixed = Object.keys(lenUnits).length > 1;
+
+  /* ---------- number work ---------- */
+  var WB = {two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12,sixteen:16,binary:2,octal:8,decimal:10,hexadecimal:16,denary:10};
+  var bs = "(?:base[ -]?(\\d+|two|three|four|five|six|seven|eight|nine|ten|twelve|sixteen)|(binary|octal|decimal|hexadecimal|denary))";
+  m = new RegExp("^(?:convert|change|express|write) ([0-9a-f]+)(?: ?\\(?(?:in |from )?" + bs + "\\)?)? (?:to|into|in) (?:a )?(?:number (?:in )?)?" + bs + "(?: number)?$").exec(t);
+  if(m){ var fb = m[2] || m[3], tb = m[4] || m[5]; fb = fb ? (WB[fb] || +fb) : 10; tb = WB[tb] || +tb;
+    if(fb >= 2 && fb <= 36 && tb >= 2 && tb <= 36 && m[1].split("").every(function(c){ return parseInt(c,36) < fb; }) && m[1].length <= 14){
+      var v10 = parseInt(m[1], fb); return out("Number bases", [m[1].toUpperCase() + " in base " + fb + " = " + v10 + " in base 10", "Divide repeatedly by " + tb + " and read the remainders upwards"], m[1].toUpperCase() + " (base " + fb + ") = " + v10.toString(tb).toUpperCase() + " (base " + tb + ")"); } }
+  if(/prime factor/.test(t)){ m = /\b(\d+)\b/.exec(t); var all = list(t); if(m && all.length === 1 && +m[1] > 1 && +m[1] < 1e14){ var n = +m[1], p = 2, fs = [], o = n; while(p*p <= n){ while(n % p === 0){ fs.push(p); n /= p; } p += p === 2 ? 1 : 2; } if(n > 1) fs.push(n);
+        var ex = []; fs.forEach(function(f){ var l = ex[ex.length-1]; if(l && l[0] === f) l[1]++; else ex.push([f,1]); });
+        return out("Prime factorisation", ["Divide by primes: " + fs.join(" × ")], o + " = " + ex.map(function(e){ return e[1] > 1 ? e[0] + "^" + e[1] : "" + e[0]; }).join(" × ")); } }
+  m = R("^(?:write|express|convert) # (?:in|to) (?:standard form|scientific notation)$").exec(t);
+  if(m){ var sv = +m[1]; if(sv !== 0){ var se = Math.floor(Math.log(Math.abs(sv))/Math.LN10 + 1e-12), sm = +(sv/Math.pow(10,se)).toPrecision(12); return out("Standard form", ["Move the decimal point until one non-zero digit is in front of it"], m[1] + " = " + sm + " × 10^" + se); } }
+  m = R("(?:share|divide) # (?:[a-z]+ ){0,4}(?:in|into) (?:the )?ratio ([\\d.]+(?: ?: ?[\\d.]+)+)").exec(t);
+  if(m){ var tot = +m[1], pr = m[2].split(":").map(Number), ps = pr.reduce(function(a,b){ return a+b; }, 0); if(ps > 0) return out("Sharing in a ratio", ["Total parts = " + pr.join(" + ") + " = " + ssF(ps), "One part = " + ssF(tot) + " ÷ " + ssF(ps) + " = " + ssF(tot/ps)], "Shares: " + pr.map(function(x){ return ssF(tot*x/ps); }).join(", ")); }
+  m = R("^(?:find|calculate|what is|work out) #% of #$").exec(t);
+  if(m) return out("Percentage", [m[1] + "/100 × " + m[2]], m[1] + "% of " + m[2] + " = " + ssF(+m[1]*+m[2]/100));
+  var cp = g("(?:bought(?: [a-z]+){0,4} (?:for|at)|cost price(?: is| of)?|costs?) #"), sp = g("(?:sold(?: [a-z]+){0,3} (?:for|at)|selling price(?: is| of)?) #");
+  var pc = g("#% (?:profit|gain|loss)") ; if(pc === null) pc = g("(?:profit|gain|loss) (?:of )?#%");
+  if(!/\b(each|per|apiece|dozens?|overhead|transport|repair\w*|discount|tax|vat)\b/.test(t) && has(cp, sp) && cp > 0 && /profit|loss|gain/.test(t)){ var d = sp - cp; return out("Profit and loss", [(d >= 0 ? "Profit" : "Loss") + " = " + ssF(Math.abs(d)), "Percentage = " + ssF(Math.abs(d)) + " / " + ssF(cp) + " × 100"], (d >= 0 ? "Percentage profit = " : "Percentage loss = ") + ssF(Math.abs(d)/cp*100) + "%"); }
+  if(has(cp, pc) && /selling price/.test(t)){ var sg = /loss/.test(t) ? -1 : 1; return out("Profit and loss", ["SP = CP × (100 " + (sg > 0 ? "+" : "-") + " " + pc + ")/100"], "Selling price = " + ssF(cp*(100+sg*pc)/100)); }
+  if(has(sp, pc) && /cost price/.test(t)){ var sg2 = /loss/.test(t) ? -1 : 1; return out("Profit and loss", ["CP = SP × 100/(100 " + (sg2 > 0 ? "+" : "-") + " " + pc + ")"], "Cost price = " + ssF(sp*100/(100+sg2*pc))); }
+  if(/(simple|compound) interest/.test(t) && !/(find|calculate|what is|determine) (?:the )?(rate|time|principal|sum invested|number of years)|how long|how many years/.test(t)){ var P = g("(?:on|of|principal(?: of| is)?|invests?|borrows?|deposits?|sum of) #(?!%| ?years)"), T = g("# ?years?"), rt = g("# ?(?:%|percent)"), mo = g("# ?months?");
+    if(T === null && mo !== null) T = mo/12;
+    if(has(P, T, rt)){ if(/compound/.test(t)){ if(/half|quarter|month/.test(t)) return null; var A = P*Math.pow(1+rt/100, T); return out("Compound interest (yearly)", ["A = P(1 + r/100)^n = " + P + "(1 + " + rt + "/100)^" + ssF(T)], ["Amount = " + ssF(A), "Compound interest = " + ssF(A-P)]); }
+      var I = P*rt*T/100; return out("Simple interest", ["I = PRT/100 = " + P + " × " + rt + " × " + ssF(T) + " / 100"], ["Simple interest = " + ssF(I), "Amount = " + ssF(P+I)]); } }
+
+  /* ---------- polygons and shapes ---------- */
+  var POLY = {triangle:3,quadrilateral:4,pentagon:5,hexagon:6,heptagon:7,octagon:8,nonagon:9,decagon:10,dodecagon:12};
+  if(/(interior|exterior) angle/.test(t)){ var ns = null, k; for(k in POLY) if(new RegExp("\\b"+k+"\\b").test(t)) ns = POLY[k]; var nn = g("(?:polygon (?:with|of|having) )#(?= sides)"); if(nn === null) nn = g("# ?-?sided"); if(nn !== null) ns = nn;
+    if(ns >= 3){ if(/sum of (?:the |all )?(?:interior )?angles|sum of (?:the )?interior/.test(t) && !/exterior/.test(t)) return out("Polygon angles", ["Sum of interior angles = (n - 2) × 180, n = " + ns], "Sum = " + ssF((ns-2)*180) + " degrees");
+      if(/(?:each|one|an?) exterior angle/.test(t) && /regular/.test(t)) return out("Polygon angles", ["Each exterior angle = 360/n"], "Exterior angle = " + ssF(360/ns) + " degrees");
+      if(/(?:each|one|an?) interior angle/.test(t) && /regular/.test(t)) return out("Polygon angles", ["Each interior angle = (n - 2) × 180 / n"], "Interior angle = " + ssF((ns-2)*180/ns) + " degrees"); }
+    var ea = g("exterior angle(?: of a regular polygon)? (?:is|of) #"), ia = g("interior angle(?: of a regular polygon)? (?:is|of) #");
+    if(/number of sides|how many sides/.test(t)){ if(ea > 0) return out("Polygon angles", ["n = 360 / exterior angle"], "Number of sides = " + ssF(360/ea)); if(ia > 0 && ia < 180) return out("Polygon angles", ["n = 360 / (180 - interior angle)"], "Number of sides = " + ssF(360/(180-ia))); } }
+  if(/angle of (elevation|depression)/.test(t) && !mixed && !/\b(eye|observer's height|man of height|tall (?:man|boy|girl|woman)|another|second|then|walks|moves)\b/.test(t)){ var ang = g("# ?(?:deg|degrees)"), U = "(?: ?(m|metres|meters|km|cm)\\b)";
+    var hd = g("# ?(?:m|metres|meters|km|cm)\\b (?:away|from the (?:foot|base|bottom))"); if(hd === null) hd = g("(?:distance of|horizontal distance(?: of| is)?) #");
+    var ht = g("(?:tower|building|pole|tree|cliff|mast|height)(?: is| of)? #"); if(ht === null) ht = g("# ?(?:m|metres|meters)\\b (?:high|tall)");
+    var un = (/\d ?(km|cm)\b/.exec(t) || [0,"m"])[1];
+    if(ang > 0 && ang < 90){ if(has(hd) && /height|how (?:high|tall)/.test(t)) return out("Angle of elevation", ["tan(angle) = height / horizontal distance", "height = " + hd + " × tan " + ang + "°"], "Height = " + ssF(hd*Math.tan(ang*RAD)) + " " + un);
+      if(has(ht) && /distance|how far/.test(t)) return out("Angle of elevation / depression", ["distance = height / tan(angle) = " + ht + " / tan " + ang + "°"], "Distance = " + ssF(ht/Math.tan(ang*RAD)) + " " + un); } return null; }
+  m = null;
+  if(/\b(area|perimeter|circumference|volume|surface area|arc length|length of (?:the )?arc)\b/.test(t) && !/\b(find|calculate) the (radius|height|length of (?!the arc))/.test(t) && !mixed && !/\b(open|hollow|cost|paint\w*|fill\w*|litres?|melted|recast|ratio|increase\w*|how many)\b/.test(t)){
+    var r = g("radius(?: of| is| =)? #"), di = g("diameter(?: of| is| =)? #"), h = g("(?:height|altitude)(?: of| is| =)? #"), b = g("base(?: of| is| =)? #"), le = g("length(?: of| is| =)? #(?! of)"), wd = g("(?:breadth|width)(?: of| is| =)? #"), sd = g("(?:side|sides|edge)(?: length)?(?: of| is| =)? #"), th = g("(?:angle(?: of| is)?|subtends?(?: an angle of)?) #");
+    if(r === null && di !== null) r = di/2;
+    if([r,di,h,b,le,wd,sd,th].some(function(x){ return x !== null && x <= 0; })) return null;
+    var uu = (/\d ?(mm|cm|km|m|metres|meters)\b/.exec(t) || [0,""])[1]; if(/^met/.test(uu)) uu = "m";
+    var U1 = uu ? " " + uu : " units", U2 = uu ? " " + uu + "^2" : " square units", U3 = uu ? " " + uu + "^3" : " cubic units";
+    var want = /surface area/.test(t) ? "sa" : /arc/.test(t) ? "arc" : /volume/.test(t) ? "vol" : /circumference|perimeter/.test(t) ? "per" : "area";
+    var sh = (/\b(sector|cylinder|cone|hemisphere|sphere|cuboid|cube|trapezium|trapezoid|parallelogram|rhombus|rectangle|square(?! root)|triangle|circle)\b/.exec(t.replace(/square (cm|m|km|units)/g,"")) || [0,""])[1];
+    if(want === "arc" && has(r, th)) return out("Arc length", ["L = θ/360 × 2πr"], "Arc length = " + ssF(th/360*2*PI*r) + U1);
+    if(sh === "sector" && has(r, th)) return want === "per" ? out("Sector", ["Perimeter = arc + 2r"], "Perimeter = " + ssF(th/360*2*PI*r + 2*r) + U1) : out("Sector", ["A = θ/360 × πr²"], "Area = " + ssF(th/360*PI*r*r) + U2);
+    if(sh === "circle" && has(r)) return want === "per" ? out("Circle", ["C = 2πr, r = " + ssF(r)], "Circumference = " + ssF(2*PI*r) + U1) : want === "area" ? out("Circle", ["A = πr², r = " + ssF(r)], "Area = " + ssF(PI*r*r) + U2) : null;
+    if(sh === "cylinder" && has(r, h)) return want === "vol" ? out("Cylinder", ["V = πr²h"], "Volume = " + ssF(PI*r*r*h) + U3) : want === "sa" ? out("Cylinder (closed)", ["A = 2πr(r + h)"], "Total surface area = " + ssF(2*PI*r*(r+h)) + U2) : null;
+    if(sh === "cone" && has(r, h)){ var sl = Math.sqrt(r*r+h*h); return want === "vol" ? out("Cone", ["V = ⅓πr²h"], "Volume = " + ssF(PI*r*r*h/3) + U3) : want === "sa" ? out("Cone", ["slant height l = √(r² + h²) = " + ssF(sl), "A = πr(r + l)"], ["Total surface area = " + ssF(PI*r*(r+sl)) + U2, "Curved surface area = " + ssF(PI*r*sl) + U2]) : null; }
+    if(sh === "sphere" && has(r)) return want === "vol" ? out("Sphere", ["V = 4πr³/3"], "Volume = " + ssF(4*PI*r*r*r/3) + U3) : (want === "sa" || want === "area") ? out("Sphere", ["A = 4πr²"], "Surface area = " + ssF(4*PI*r*r) + U2) : null;
+    if(sh === "hemisphere" && has(r)) return want === "vol" ? out("Hemisphere", ["V = 2πr³/3"], "Volume = " + ssF(2*PI*r*r*r/3) + U3) : want === "sa" ? out("Solid hemisphere", ["A = 3πr²"], "Total surface area = " + ssF(3*PI*r*r) + U2) : null;
+    if(sh === "cube" && has(sd)) return want === "vol" ? out("Cube", ["V = s³"], "Volume = " + ssF(sd*sd*sd) + U3) : (want === "sa") ? out("Cube", ["A = 6s²"], "Surface area = " + ssF(6*sd*sd) + U2) : null;
+    if(sh === "cuboid" && has(le, wd, h)) return want === "vol" ? out("Cuboid", ["V = l × b × h"], "Volume = " + ssF(le*wd*h) + U3) : want === "sa" ? out("Cuboid", ["A = 2(lb + lh + bh)"], "Surface area = " + ssF(2*(le*wd+le*h+wd*h)) + U2) : null;
+    if(sh === "rectangle" && has(le, wd)) return want === "per" ? out("Rectangle", ["P = 2(l + b)"], "Perimeter = " + ssF(2*(le+wd)) + U1) : want === "area" ? out("Rectangle", ["A = l × b"], "Area = " + ssF(le*wd) + U2) : null;
+    if(sh === "square" && has(sd)) return want === "per" ? out("Square", ["P = 4s"], "Perimeter = " + ssF(4*sd) + U1) : want === "area" ? out("Square", ["A = s²"], "Area = " + ssF(sd*sd) + U2) : null;
+    if(sh === "triangle" && has(b, h) && want === "area") return out("Triangle", ["A = ½ × base × height"], "Area = " + ssF(b*h/2) + U2);
+    if(sh === "parallelogram" && has(b, h) && want === "area") return out("Parallelogram", ["A = base × height"], "Area = " + ssF(b*h) + U2);
+    if(/trapez/.test(sh) && want === "area"){ m = R("parallel sides(?: of| are| =)? # ?(?:mm|cm|km|m)? (?:and|,) #").exec(t); if(m && has(h)) return out("Trapezium", ["A = ½(a + b)h"], "Area = " + ssF((+m[1] + +m[2])*h/2) + U2); }
+  }
+
+  /* ---------- logarithms and surds ---------- */
+  m = R("^(?:find|evaluate|calculate|what is|simplify)? ?(?:the )?(?:value of )?(log ?10|log|ln|natural log(?:arithm)?|common log(?:arithm)?|logarithm)(?: (?:to )?base #)? ?(?:of )?\\(?#\\)?(?: (?:to|in) base #)?$").exec(t);
+  if(m){ var lx = +m[3], lb = m[2] !== undefined ? +m[2] : m[4] !== undefined ? +m[4] : /^ln|natural/.test(m[1]) ? Math.E : 10; if(lx > 0 && lb > 0 && lb !== 1){ var lv = Math.log(lx)/Math.log(lb); if(Math.abs(lv - Math.round(lv)) < 1e-9) lv = Math.round(lv); var bn = lb === Math.E ? "e" : ssF(lb); return out("Logarithm", ["log_b(x) = ln x / ln b"], "log base " + bn + " of " + ssF(lx) + " = " + ssF(lv)); } }
+  m = /^rationali[sz]e(?: the denominator(?: of)?)?:? (\d+) ?\/ ?\(? ?(?:(\d+) ?([+-]) ?)?(\d*) ?(?:sqrt|√) ?\(? ?(\d+) ?\)? ?\)?$/.exec(t);
+  if(m){ var nu = +m[1], ra = m[2] ? +m[2] : 0, sg = m[3] === "-" ? -1 : 1, kc = m[4] ? +m[4] : 1, rd = +m[5];
+    var gc = function(a,b){ a = Math.abs(a); b = Math.abs(b); while(b){ var z = a % b; a = b; b = z; } return a || 1; };
+    var den = ra ? ra*ra - kc*kc*rd : kc*rd, cA = ra ? nu*ra : 0, cB = ra ? -sg*nu*kc : nu;
+    if(den !== 0){ if(den < 0){ den = -den; cA = -cA; cB = -cB; } var gg3 = gc(gc(cA,cB),den); cA /= gg3; cB /= gg3; den /= gg3;
+      var surd = (Math.abs(cB) === 1 ? "" : Math.abs(cB)) + "√" + rd, top = cA ? cA + (cB < 0 ? " - " : " + ") + surd : (cB < 0 ? "-" : "") + surd, res2 = den === 1 ? top : (cA ? "(" + top + ")" : top) + "/" + den;
+      return out("Rationalising the denominator", [ra ? "Multiply top and bottom by the conjugate " + ra + (sg > 0 ? " - " : " + ") + (kc > 1 ? kc : "") + "√" + rd : "Multiply top and bottom by √" + rd], res2 + "  ≈ " + ssF((ra ? nu/(ra + sg*kc*Math.sqrt(rd)) : nu/(kc*Math.sqrt(rd))))); } }
+
+  /* ---------- further maths ---------- */
+  function vecs(){ var a = [], re = /[(<\[]\s*(-?[\d.]+(?:\s*,\s*-?[\d.]+){1,2})\s*[)>\]]/g, x; while((x = re.exec(t))) a.push(x[1].split(",").map(Number));
+    if(a.length) return a; var re2 = /(?:^|[\s=])((?:[+-]?\s*\d*(?:\.\d+)?\s*[ijk](?![a-z])\s*)+)/g; while((x = re2.exec(t))){ var v = [0,0,0], q = /([+-]?)\s*(\d*(?:\.\d+)?)\s*([ijk])/g, y, c = 0; while((y = q.exec(x[1]))){ v["ijk".indexOf(y[3])] += (y[1]==="-"?-1:1)*(y[2]===""?1:+y[2]); c++; } if(c > 1) a.push(v); } return a; }
+  function mag(v){ return Math.sqrt(v.reduce(function(a,x){ return a+x*x; }, 0)); }
+  function vs(v){ return "(" + v.map(ssF).join(", ") + ")"; }
+  if(/vector|dot product|scalar product|cross product|vector product|magnitude of [-+]?\d*[ij]|unit vector/.test(t)){ var V = vecs(), a1 = V[0], a2 = V[1];
+    if(a1 && a2 && /(dot|scalar) product/.test(t) && a1.length === a2.length){ var dp = a1.reduce(function(a,x,i){ return a + x*a2[i]; }, 0); return out("Scalar (dot) product", ["Multiply matching components and add"], vs(a1) + " · " + vs(a2) + " = " + ssF(dp)); }
+    if(a1 && a2 && /(cross|vector) product/.test(t)){ var A3 = [a1[0],a1[1],a1[2]||0], B3 = [a2[0],a2[1],a2[2]||0]; var cr = [A3[1]*B3[2]-A3[2]*B3[1], A3[2]*B3[0]-A3[0]*B3[2], A3[0]*B3[1]-A3[1]*B3[0]]; return out("Vector (cross) product", ["a × b = (a₂b₃ - a₃b₂, a₃b₁ - a₁b₃, a₁b₂ - a₂b₁)"], vs(A3) + " × " + vs(B3) + " = " + vs(cr)); }
+    if(a1 && a2 && /angle between/.test(t) && mag(a1) && mag(a2)){ var cs = a1.reduce(function(a,x,i){ return a + x*(a2[i]||0); }, 0)/(mag(a1)*mag(a2)); return out("Angle between vectors", ["cos θ = a·b / (|a||b|) = " + ssF(cs)], "θ = " + ssF(Math.acos(Math.max(-1,Math.min(1,cs)))/RAD) + " degrees"); }
+    if(a1 && !a2 && /unit vector/.test(t) && mag(a1)) return out("Unit vector", ["Divide by the magnitude " + ssF(mag(a1))], "Unit vector = " + vs(a1.map(function(x){ return x/mag(a1); })));
+    if(a1 && !a2 && /magnitude|modulus|length/.test(t)) return out("Magnitude of a vector", ["|v| = √(sum of squares of components)"], "Magnitude = " + ssF(mag(a1))); }
+  if(/alpha|α/.test(t) && /beta|β/.test(t) && /roots/.test(t)){ m = /roots (?:of )?(?:the )?(?:(?:quadratic )?equation )?(-?\d*)x(?:\^2|²) ?([+-] ?\d*)x ?([+-] ?\d+) ?= ?0/.exec(t.replace(/\*/g,""));
+    if(m){ var qa = m[1] === "" ? 1 : m[1] === "-" ? -1 : +m[1], qb = +m[2].replace(/ /g,"").replace(/^([+-])$/,"$11"), qc = +m[3].replace(/ /g,""); if(qa){ var S = -qb/qa, Pr = qc/qa, q = t.slice(t.indexOf("= 0")+3).replace(/α/g,"alpha").replace(/β/g,"beta").replace(/²/g,"^2").replace(/³/g,"^3").replace(/ /g,"");
+        var vv = /alpha\^2\+beta\^2/.test(q) ? ["α² + β² = (α+β)² - 2αβ", S*S-2*Pr] : /alpha\^3\+beta\^3/.test(q) ? ["α³ + β³ = (α+β)³ - 3αβ(α+β)", S*S*S-3*Pr*S] : /1\/alpha\+1\/beta/.test(q) ? ["1/α + 1/β = (α+β)/αβ", S/Pr] : /alpha-beta|beta-alpha/.test(q) ? ["|α - β| = √((α+β)² - 4αβ)", Math.sqrt(S*S-4*Pr)] : /alpha\+beta/.test(q) ? ["α + β = -b/a", S] : /alpha\*?beta/.test(q) ? ["αβ = c/a", Pr] : null;
+        if(vv) return out("Roots of a quadratic", ["α + β = " + ssF(S) + ",  αβ = " + ssF(Pr), vv[0]], vv[0].split(" = ")[0] + " = " + ssF(vv[1])); } } return null; }
+  m = /coefficient of x(?:\^(\d+))? (?:in|from) (?:the )?(?:binomial )?(?:expansion of )?\( ?(-?\d*(?:\.\d+)?)(x?) ?([+-]) ?(\d*(?:\.\d+)?)(x?) ?\)\^(\d+)/.exec(t);
+  if(m && (m[3] === "x") !== (m[6] === "x")){ var kx = m[1] ? +m[1] : 1, nb = +m[7], c1 = m[2] === "" ? 1 : m[2] === "-" ? -1 : +m[2], c2 = (m[5] === "" ? 1 : +m[5]) * (m[4] === "-" ? -1 : 1), xa = m[3] ? c1 : c2, cc = m[3] ? c2 : c1;
+    if(nb <= 60 && kx <= nb){ var C = 1; for(var i=1;i<=kx;i++) C = C*(nb-kx+i)/i; C = Math.round(C); return out("Binomial expansion", ["Term: " + nb + "C" + kx + " × (" + ssF(xa) + "x)^" + kx + " × (" + ssF(cc) + ")^" + (nb-kx)], "Coefficient of x^" + kx + " = " + ssF(C*Math.pow(xa,kx)*Math.pow(cc,nb-kx))); } }
+  if(/sum (?:to|of) infinity|infinite sum|sum of (?:an?|the) infinite/.test(t) && /\bg\.?p\b|geometric/.test(t)){ m = /(?:g\.?p\.?|progression|series|sequence)[: ]+(-?[\d.\/]+) ?[,+] ?(-?[\d.\/]+) ?[,+] ?(-?[\d.\/]+)/.exec(t);
+    var fr = function(x){ var p = x.split("/"); return p[1] ? +p[0]/+p[1] : +p[0]; }, ga = null, gr = null;
+    if(m){ ga = fr(m[1]); gr = fr(m[2])/ga; if(Math.abs(fr(m[3])/fr(m[2]) - gr) > 1e-9) return null; } else { ga = g("first term(?: is| of| =)? #"); gr = g("common ratio(?: is| of| =)? #"); }
+    if(has(ga, gr)) return Math.abs(gr) < 1 ? out("Sum to infinity of a G.P.", ["a = " + ssF(ga) + ", r = " + ssF(gr), "S∞ = a/(1 - r)"], "Sum to infinity = " + ssF(ga/(1-gr))) : out("Sum to infinity of a G.P.", ["r = " + ssF(gr)], "There is no sum to infinity, because |r| is not less than 1."); }
+  if(/resultant/.test(t) && /force/.test(t)){ m = R("forces?(?: of)? # ?n(?:ewtons)? and # ?n\\b").exec(t); if(m){ var F1 = +m[1], F2 = +m[2], an = /right angles?|perpendicular/.test(t) ? 90 : /same direction/.test(t) ? 0 : /opposite/.test(t) ? 180 : g("(?:angle of|inclined at|at) # ?(?:deg|degrees)");
+      if(has(an)){ var Rf = Math.sqrt(Math.max(0, F1*F1+F2*F2+2*F1*F2*Math.cos(an*RAD))), dir = Math.atan2(F2*Math.sin(an*RAD), F1+F2*Math.cos(an*RAD))/RAD; return out("Resultant of two forces", ["R² = F₁² + F₂² + 2F₁F₂cos θ, θ = " + an + "°"], ["Resultant = " + ssF(Rf) + " N", "Direction = " + ssF(dir) + " degrees from the " + F1 + " N force"]); } } }
+  m = /(maximum|minimum|greatest|least) value of (?:y ?= ?|f\(x\) ?= ?)?(-?\d*)x(?:\^2|²) ?(?:([+-] ?\d*)x)? ?([+-] ?\d+(?![\d x]))?$/.exec(t);
+  if(m){ var A2 = m[2] === "" ? 1 : m[2] === "-" ? -1 : +m[2], B2 = m[3] ? +m[3].replace(/ /g,"").replace(/^([+-])$/,"$11") : 0, C2 = m[4] ? +m[4].replace(/ /g,"") : 0, wm = /max|great/.test(m[1]);
+    if(A2){ if(wm !== (A2 < 0)) return out("Quadratic turning point", [], "This quadratic has no " + (wm ? "maximum" : "minimum") + " value."); var xv = -B2/(2*A2); return out("Quadratic turning point", ["Turning point at x = -b/2a = " + ssF(xv)], (wm ? "Maximum" : "Minimum") + " value = " + ssF(A2*xv*xv+B2*xv+C2) + " (at x = " + ssF(xv) + ")"); } }
+
+  /* ---------- physics ---------- */
+  var ut = /(-?\d+(?:\.\d+)?) ?(?:cm|mm|m)\b/;
+  if(/\b(lens|mirror)\b/.test(t) && /focal/.test(t)){ var kind = (/(convex|concave|converging|diverging) (lens|mirror)/.exec(t));
+    var f = g("focal length(?: of| is| =)? #"), u = g("(?:object(?: is)?(?: placed)?(?: at)?|object distance(?: of| is)?) #"), vI = g("(?:image distance(?: of| is)?|image (?:is )?(?:formed )?(?:at )?) ?#");
+    if(u === null) u = g("# ?(?:cm|mm|m) (?:in front of|from)");
+    if(kind){ var conv = kind[1] === "converging" || (kind[1] === "convex" && kind[2] === "lens") || (kind[1] === "concave" && kind[2] === "mirror"); if(f !== null) f = (conv ? 1 : -1)*Math.abs(f);
+      var ul = (ut.exec(t) || [0,0]) && ((/\d ?(cm|mm|m)\b/.exec(t) || [0,"cm"])[1]), virt = /virtual/.test(t);
+      if(has(f, u) && /image|magnification/.test(t) && u !== f){ var vv2 = 1/(1/f - 1/u); return out(kind[2] === "lens" ? "Lens formula" : "Mirror formula", ["1/f = 1/u + 1/v  (real is positive)", "f = " + ssF(f) + ", u = " + ssF(u)], ["Image distance = " + ssF(vv2) + " " + ul + (vv2 < 0 ? " (virtual image)" : " (real image)"), "Magnification = " + ssF(Math.abs(vv2/u))]); }
+      if(!virt && has(u, vI) && /focal length/.test(t) && f === null) return null; } }
+  if((/\b(gas)\b/.test(t) && /(volume|pressure|temperature)/.test(t) && !/mole|ideal gas|mass|density|molar/.test(t))){
+    var vr = /(\d+(?:\.\d+)?(?:e-?\d+)?) ?(cm\^?3|cm³|dm\^?3|dm³|m\^?3|m³|litres?|liters?|ml|l\b)/g, pr2 = /(\d+(?:\.\d+)?(?:e-?\d+)?) ?(mm ?of ?hg|mmhg|atm(?:ospheres?)?|kpa|pa\b|n\/m\^?2|cm ?of ?hg|cmhg)/g, tr = /(-?\d+(?:\.\d+)?) ?(?:deg )? ?(c\b|k\b|celsius|kelvin)/g;
+    var all3 = function(re){ var a = [], x; while((x = re.exec(t))) a.push([+x[1], x[2].replace(/ /g,"")]); return a; };
+    var Vs = all3(vr), Ps = all3(pr2), Ts = all3(tr).map(function(x){ return [/^k/.test(x[1]) ? x[0] : x[0]+273.15, x[1]]; });
+    var stp = /s\.?t\.?p/.test(t); if(stp) return null;
+    var ask = /(?:what|find|calculate|determine)(?: is| will be)?(?: the| its)?(?: new| final)? (volume|pressure|temperature)/.exec(t); var wq = ask ? ask[1] : null;
+    var cP = /constant pressure|pressure (?:is )?(?:kept |remains |held )?constant/.test(t), cT = /constant temperature|temperature (?:is )?(?:kept |remains |held )?constant/.test(t), cV = /constant volume|volume (?:is )?(?:kept |remains |held )?constant/.test(t);
+    var u2 = function(a){ return a.length > 1 && a[0][1].charAt(0) !== a[1][1].charAt(0); };
+    if(wq === "volume" && cT && Vs.length === 1 && Ps.length === 2 && !u2(Ps)) return out("Boyle's law", ["P₁V₁ = P₂V₂", "V₂ = " + Ps[0][0] + " × " + Vs[0][0] + " / " + Ps[1][0]], "New volume = " + ssF(Ps[0][0]*Vs[0][0]/Ps[1][0]) + " " + Vs[0][1]);
+    if(wq === "pressure" && cT && Ps.length === 1 && Vs.length === 2 && !u2(Vs)) return out("Boyle's law", ["P₁V₁ = P₂V₂"], "New pressure = " + ssF(Ps[0][0]*Vs[0][0]/Vs[1][0]) + " " + Ps[0][1]);
+    if(wq === "volume" && cP && Vs.length === 1 && Ts.length === 2) return out("Charles' law", ["Temperatures in kelvin: " + ssF(Ts[0][0]) + " K and " + ssF(Ts[1][0]) + " K", "V₂ = V₁T₂/T₁"], "New volume = " + ssF(Vs[0][0]*Math.round(Ts[1][0])/Math.round(Ts[0][0])) + " " + Vs[0][1] + " (using K = °C + 273)");
+    if(wq === "pressure" && cV && Ps.length === 1 && Ts.length === 2) return out("Pressure law", ["P₂ = P₁T₂/T₁ with temperatures in kelvin"], "New pressure = " + ssF(Ps[0][0]*Math.round(Ts[1][0])/Math.round(Ts[0][0])) + " " + Ps[0][1] + " (using K = °C + 273)");
+    if(wq === "volume" && Vs.length === 1 && Ts.length === 2 && Ps.length === 2 && !u2(Ps)) return out("General gas law", ["P₁V₁/T₁ = P₂V₂/T₂"], "New volume = " + ssF(Ps[0][0]*Vs[0][0]*Math.round(Ts[1][0])/(Math.round(Ts[0][0])*Ps[1][0])) + " " + Vs[0][1]);
+    if((Vs.length + Ps.length + Ts.length) >= 3) return null; }
+  if(/half[ -]?life/.test(t) && !/first[ -]order|rate constant|decay constant/.test(t)){
+    var TU = "(seconds?|s\\b|minutes?|mins?|hours?|hrs?|days?|weeks?|years?|yrs?)";
+    var hl = null, hm = R("half[ -]?life(?: of(?: [a-z]+){0,4})?(?: is| =| of)? # ?" + TU).exec(t); if(hm) hl = [+hm[1], hm[2]];
+    var el = null, em = R("(?:after|in|for) # ?" + TU).exec(t); if(em) el = [+em[1], em[2]];
+    var mas = R("# ?(mg|kg|g|grams?|atoms|%)(?![a-z])").exec(t), U0 = mas ? (mas[2] === "%" ? "%" : " " + mas[2]) : "";
+    var same = hl && el && hl[1].charAt(0) === el[1].charAt(0);
+    if(hl && el && same && mas && /remain|left|undecayed/.test(t)){ var nh = el[0]/hl[0], left = +mas[1]*Math.pow(0.5, nh); return out("Radioactive decay", ["Number of half-lives n = " + el[0] + " / " + hl[0] + " = " + ssF(nh), "Remaining = " + mas[1] + " × (½)^n"], ["Remaining = " + ssF(left) + U0, "Decayed = " + ssF(+mas[1]-left) + U0]); }
+    var mm2 = R("(?:from )?# ?(mg|kg|g|grams?|atoms)? (?:to|reduces? to|decays? to) # ?(mg|kg|g|grams?|atoms)").exec(t);
+    if(!hl && el && mm2 && /half[ -]?life/.test(t) && +mm2[1] > +mm2[3] && +mm2[3] > 0){ var n2 = Math.log(+mm2[1]/+mm2[3])/Math.LN2; return out("Half-life", ["n = log(N₀/N)/log 2 = " + ssF(n2)], "Half-life = " + ssF(el[0]/n2) + " " + el[1]); }
+    return null; }
+  if(/pressure/.test(t) && /(column|depth|liquid|water|mercury|dam|tank)/.test(t) && !/gas|atmospher|osmotic|vapou?r|total|force|area/.test(t)){ var hh = g("# ?(?:m|metres|meters)\\b ?(?:high|deep|below|tall)"); if(hh === null) hh = g("(?:depth|height)(?: of| is)? #(?= ?m\\b)");
+    var rho = g("density(?: of(?: [a-z]+)?| is| =)? #"), gg = g("\\bg ?(?:=|is|as) ?#"); if(rho === null && /\bwater\b/.test(t) && !/sea/.test(t)) rho = 1000; if(gg === null) gg = 9.8;
+    if(has(hh, rho)) return out("Pressure in a liquid", ["P = hρg = " + hh + " × " + rho + " × " + gg], "Pressure = " + ssF(hh*rho*gg) + " Pa (N/m^2)"); }
+  if(/transformer/.test(t)){ var np = g("# turns (?:in|on) (?:the |its )?primary"); if(np === null) np = g("primary(?: coil)? (?:has |of |with )?# turns"); var nsx = g("# (?:turns )?(?:in|on) (?:the |its )?secondary"); if(nsx === null) nsx = g("secondary(?: coil)? (?:has |of |with )?# turns");
+    var vp = g("primary (?:voltage|p\\.?d\\.?|e\\.?m\\.?f\\.?)(?: is| of| =)? #"), vsv = g("secondary (?:voltage|p\\.?d\\.?|e\\.?m\\.?f\\.?)(?: is| of| =)? #");
+    if(!/current|power|efficien|turns ratio/.test(t) && has(np, nsx, vp) && vsv === null) return out("Transformer", ["Vs/Vp = Ns/Np"], "Secondary voltage = " + ssF(vp*nsx/np) + " V");
+    if(!/current|power|efficien|turns ratio/.test(t) && has(np, nsx, vsv) && vp === null) return out("Transformer", ["Vs/Vp = Ns/Np"], "Primary voltage = " + ssF(vsv*np/nsx) + " V"); }
+  if(/(mechanical advantage|velocity ratio|efficiency)/.test(t) && /(machine|pulley|lever|inclined plane|screw)/.test(t)){ var ld = g("load(?: of| is)? #"), ef = g("effort(?: of| is)? #"), vr2 = g("velocity ratio(?: of| is| =)? #"), ma = g("mechanical advantage(?: of| is| =)? #");
+    if(ma === null && has(ld, ef) && ef) ma = ld/ef; if(has(ma, vr2) && /efficiency/.test(t)) return out("Machines", ["Efficiency = MA/VR × 100%", "MA = " + ssF(ma)], "Efficiency = " + ssF(ma/vr2*100) + "%"); if(has(ld, ef) && /mechanical advantage/.test(t)) return out("Machines", ["MA = load / effort"], "Mechanical advantage = " + ssF(ld/ef)); }
+  if(/\becho\b/.test(t)){ var et = g("# ?(?:s|seconds?)\\b"), es = g("(?:speed|velocity) of sound(?: in air)?(?: is| as| =| of)? #"), ed = g("# ?(?:m|metres|meters)\\b(?! ?\\/)");
+    if(has(et, es) && /distance|how far/.test(t)) return out("Echo", ["d = v t / 2"], "Distance = " + ssF(es*et/2) + " m"); if(has(et, ed) && /speed|velocity/.test(t) && es === null) return out("Echo", ["v = 2d / t"], "Speed of sound = " + ssF(2*ed/et) + " m/s"); }
+
+  /* ---------- temperature scales ---------- */
+  var TN = "(deg(?:rees?)? ?(?:celsius|centigrade|fahrenheit|c\\b|f\\b)|celsius|fahrenheit|kelvin|deg (?:c|f)\\b|c\\b|f\\b|k\\b)", TO = "(?:degrees? )?(celsius|centigrade|fahrenheit|kelvin|deg ?c|deg ?f|c|f|k)";
+  m = new RegExp("^(?:convert|change|express) (-?\\d+(?:\\.\\d+)?) ?(?:degrees? |deg )?(celsius|centigrade|fahrenheit|kelvin|c|f|k) (?:to|into|in) (?:degrees? |deg )?(?:the )?(celsius|centigrade|fahrenheit|kelvin|c|f|k)(?: scale)?$").exec(t.replace(/ +/g," "));
+  if(m){ var fr2 = m[2].charAt(0) === "k" ? "k" : m[2].charAt(0) === "f" ? "f" : "c", to2 = m[3].charAt(0) === "k" ? "k" : m[3].charAt(0) === "f" ? "f" : "c", x0 = +m[1];
+    var cel = fr2 === "c" ? x0 : fr2 === "k" ? x0-273.15 : (x0-32)*5/9, res = to2 === "c" ? cel : to2 === "k" ? cel+273.15 : cel*9/5+32, nm = {c:"°C",f:"°F",k:"K"};
+    return out("Temperature conversion", ["In Celsius: " + ssF(cel) + " °C", "F = 9C/5 + 32,  K = C + 273.15"], x0 + " " + nm[fr2] + " = " + ssF(res) + " " + nm[to2]); }
+
+  /* ---------- chemistry ---------- */
+  var CF = null; (raw.match(/\b(?:[A-Z][a-z]?\d*|\((?:[A-Z][a-z]?\d*)+\)\d*)+(?![a-z])/g) || []).forEach(function(w){ if(!CF && /\d|\(|[a-z]|^.{2,}$/.test(w)){ var p = ssFormula(w); if(p) CF = {f:w, M:p.M, el:p.el}; } });
+  if(!reacts && /(percentage|%|percent)( by mass| composition| mass)?/.test(t) && CF && /\b(in|of)\b/.test(t) && /mass|composition|percent/.test(t)){ var NAMES = {hydrogen:"H",carbon:"C",nitrogen:"N",oxygen:"O",sodium:"Na",magnesium:"Mg",aluminium:"Al",aluminum:"Al",phosphorus:"P",sulphur:"S",sulfur:"S",chlorine:"Cl",potassium:"K",calcium:"Ca",iron:"Fe",copper:"Cu",zinc:"Zn"}, e = null, nk; for(nk in NAMES) if(new RegExp("\\b"+nk+"\\b").test(t) && CF.el[NAMES[nk]]) e = NAMES[nk];
+    if(e) return out("Percentage by mass", ["Molar mass of " + CF.f + " = " + ssF(CF.M) + " g/mol", "% = " + CF.el[e] + " × " + SS_AW[e] + " / " + ssF(CF.M) + " × 100"], "Percentage of " + e + " in " + CF.f + " = " + ssF(CF.el[e]*SS_AW[e]/CF.M*100) + "%");
+    if(/composition/.test(t)){ var L2 = [], kk; for(kk in CF.el) L2.push(kk + ": " + ssF(CF.el[kk]*SS_AW[kk]/CF.M*100) + "%"); return out("Percentage composition of " + CF.f, ["Molar mass = " + ssF(CF.M) + " g/mol"], L2); } }
+  if(/\bph\b|\bpoh\b/.test(t) && !reacts && !/mixed|mixture|added|diluted|buffer|neutral/.test(t)){ var c = g("# ?(?:m\\b|mol(?:es)?(?: ?\\/ ?| per )?(?:dm\\^?3|dm³|l\\b|litre)|mol ?dm\\^?-3|moldm-3|molar)");
+    var ACID = /\b(hcl|hno3|hbr|hydrochloric|nitric)\b/.test(t) ? 1 : /\b(h2so4|sulphuric|sulfuric)\b/.test(t) ? 2 : 0, BASE = /\b(naoh|koh|sodium hydroxide|potassium hydroxide)\b/.test(t) ? 1 : /ca\(oh\)2|ba\(oh\)2|calcium hydroxide|barium hydroxide/.test(t) ? 2 : 0;
+    if(c > 0 && (!!ACID !== !!BASE)){ var ion = c*(ACID || BASE); if(ion < 1e-6) return null; var pX = -Math.log(ion)/Math.LN10, pH = ACID ? pX : 14 - pX;
+      return out("pH of a strong " + (ACID ? "acid" : "base"), [(ACID ? "[H⁺] = " : "[OH⁻] = ") + ssF(ion) + " mol/dm^3 (complete ionisation)", ACID ? "pH = -log[H⁺]" : "pOH = -log[OH⁻] = " + ssF(pX) + ", pH = 14 - pOH (25 °C)"], /\bpoh\b/.test(t) ? "pOH = " + ssF(14-pH) : "pH = " + ssF(pH)); }
+    if(/\b(acetic|ethanoic|ammonia|nh3|carbonic|weak)\b/.test(t)) return null; }
+  if(!reacts && /s\.?t\.?p\.?\b/.test(t) && /(volume|moles?|how many)/.test(t) && !/atoms|molecules|mass of/.test(t)){ var mol = g("# ?mol(?:es?)?\\b"), vol = g("# ?dm\\^?3"), vcm = g("# ?cm\\^?3"), gm = g("# ?g(?:rams?)?\\b");
+    if(vol === null && vcm !== null) vol = vcm/1000;
+    if(/volume/.test(t) && mol !== null) return out("Molar volume at s.t.p.", ["1 mole of gas occupies 22.4 dm^3 at s.t.p."], "Volume = " + ssF(mol*22.4) + " dm^3");
+    if(/volume/.test(t) && gm !== null && CF) return out("Molar volume at s.t.p.", ["n = " + gm + " / " + ssF(CF.M) + " = " + ssF(gm/CF.M) + " mol"], "Volume = " + ssF(gm/CF.M*22.4) + " dm^3");
+    if(/moles|how many/.test(t) && vol !== null) return out("Molar volume at s.t.p.", ["n = V / 22.4"], "Moles = " + ssF(vol/22.4) + " mol"); }
+  if(/neutrali[sz]|titrat/.test(t)){ var vv3 = [], cc3 = [], x3, re3 = /(\d+(?:\.\d+)?) ?cm\^?3/g, re4 = /(\d+(?:\.\d+)?) ?(?:m\b|mol ?\/ ?dm\^?3|mol ?dm\^?-3|moldm-3|molar)/g; while((x3 = re3.exec(t))) vv3.push([+x3[1], x3.index]); while((x3 = re4.exec(t))) cc3.push([+x3[1], x3.index]);
+    var acid = /\b(h2so4|sulphuric|sulfuric)\b/.exec(t) ? 2 : /\b(hcl|hno3|hydrochloric|nitric|ethanoic)\b/.exec(t) ? 1 : 0, base = /\b(naoh|koh|sodium hydroxide|potassium hydroxide)\b/.exec(t) ? 1 : /ca\(oh\)2|calcium hydroxide|\bna2co3\b|sodium carbonate/.exec(t) ? 2 : 0;
+    var ai = t.search(/h2so4|sulphuric|sulfuric|\bhcl\b|hno3|hydrochloric|nitric|ethanoic|\bacid\b/), bi = t.search(/naoh|\bkoh\b|hydroxide|na2co3|carbonate|\bbase\b|alkali/);
+    if(vv3.length === 2 && cc3.length === 1 && acid && base && ai >= 0 && bi >= 0){
+      var near = function(i){ return Math.abs(i-ai) < Math.abs(i-bi) ? "a" : "b"; }; var known = near(cc3[0][1]), va = null, vb = null; vv3.forEach(function(v){ var tail = t.slice(v[1]); var w = tail.search(/h2so4|sulphuric|sulfuric|\bhcl\b|hno3|hydrochloric|nitric|ethanoic|\bacid\b/), y = tail.search(/naoh|\bkoh\b|hydroxide|na2co3|carbonate|\bbase\b|alkali/); if(w >= 0 && (y < 0 || w < y)) va = v[0]; else if(y >= 0) vb = v[0]; });
+      if(has(va, vb)){ var na = base/1, nbb = acid/1, g2 = (na === 2 && nbb === 2) ? 2 : 1; na /= g2; nbb /= g2; var ansC = known === "b" ? cc3[0][0]*vb*na/(va*nbb) : cc3[0][0]*va*nbb/(vb*na);
+        return out("Titration", ["Mole ratio acid : base = " + na + " : " + nbb, "CaVa/CbVb = " + na + "/" + nbb], "Concentration of the " + (known === "b" ? "acid" : "base") + " = " + ssF(ansC) + " mol/dm^3"); } }
+    return null; }
+  if(/empirical formula/.test(t)){ var EN = {carbon:"C",hydrogen:"H",oxygen:"O",nitrogen:"N",sulphur:"S",sulfur:"S",chlorine:"Cl",sodium:"Na",magnesium:"Mg",potassium:"K",calcium:"Ca",iron:"Fe",copper:"Cu",phosphorus:"P",aluminium:"Al",zinc:"Zn",bromine:"Br",lead:"Pb"}, parts = [], re5 = /(\d+(?:\.\d+)?) ?(?:%|g(?:rams?)?)(?: of)? ([a-z]+)/g, x5;
+    while((x5 = re5.exec(t))){ var sym = EN[x5[2]] || (x5[2].length <= 2 ? x5[2].charAt(0).toUpperCase() + x5[2].slice(1) : null); if(sym && SS_AW[sym]) parts.push([sym, +x5[1]]); }
+    if(parts.length >= 2){ var mols = parts.map(function(p){ return p[1]/SS_AW[p[0]]; }), lo = Math.min.apply(null, mols), rat = mols.map(function(x){ return x/lo; }), mult = 0;
+      for(var k2 = 1; k2 <= 8 && !mult; k2++) if(rat.every(function(x){ return Math.abs(x*k2 - Math.round(x*k2)) < 0.06*Math.max(1, k2/2); })) mult = k2;
+      if(mult){ var fm = parts.map(function(p,i){ var n = Math.round(rat[i]*mult); return p[0] + (n > 1 ? n : ""); }).join("");
+        return out("Empirical formula", ["Moles: " + parts.map(function(p,i){ return p[0] + " " + ssF(+mols[i].toFixed(4)); }).join(", "), "Divide by the smallest: " + rat.map(function(x){ return ssF(+x.toFixed(2)); }).join(" : ")], "Empirical formula = " + fm); } } return null; }
+  if(/dilut/.test(t)){ m = R("# ?cm\\^?3 of (?:a )?# ?(?:m\\b|mol ?\\/ ?dm\\^?3|mol ?dm\\^?-3|molar)").exec(t); var v2 = g("(?:to|up to|make) # ?cm\\^?3"); if(m && has(v2) && v2 > 0) return out("Dilution", ["C₁V₁ = C₂V₂"], "New concentration = " + ssF(+m[2]*+m[1]/v2) + " mol/dm^3"); }
+
+  /* ---------- geography ---------- */
+  function lons(){ var a = [], x, re = /(?:longitude )?(\d+(?:\.\d+)?) ?(?:deg )? ?(e(?:ast)?|w(?:est)?)\b/g; while((x = re.exec(t))) a.push(x[2].charAt(0) === "e" ? +x[1] : -+x[1]); return a; }
+  function hm(h){ var mins = Math.round(h*60), H = Math.floor(mins/60), M = mins % 60; return H + " h" + (M ? " " + M + " min" : ""); }
+  if(/longitude|greenwich|local time|g\.?m\.?t/.test(t)){ var Lg = lons(); if(/greenwich|g\.?m\.?t/.test(t) && Lg.length === 1) Lg = [0, Lg[0]];
+    if(/time difference|difference in time/.test(t) && Lg.length === 2){ var dl = Math.abs(Lg[0]-Lg[1]); return out("Longitude and time", ["Difference in longitude = " + ssF(dl) + "°", "15° = 1 hour, 1° = 4 minutes"], "Time difference = " + ssF(dl/15) + " hours (" + hm(dl/15) + ")"); }
+    var cm = /\b(12 ?noon|noon|midnight|\d{1,2}(?:[:.]\d{2})? ?(?:a\.?m\.?|p\.?m\.?)|\d{1,2}[:.]\d{2})/.exec(t);
+    if(/time/.test(t) && cm && Lg.length === 2){ var w = cm[1], h0; if(/midnight/.test(w)) h0 = 0; else if(/noon/.test(w)) h0 = 12; else { var hp = /(\d{1,2})(?:[:.](\d{2}))?/.exec(w); h0 = +hp[1] + (hp[2] ? +hp[2]/60 : 0); if(/p/.test(w) && h0 < 12) h0 += 12; if(/a/.test(w) && +hp[1] === 12) h0 -= 12; }
+      var atIdx = cm.index, lre = /(\d+(?:\.\d+)?) ?(?:deg )? ?(e(?:ast)?|w(?:est)?)\b|greenwich|g\.?m\.?t/g, x6, first = null, best = 1e9; while((x6 = lre.exec(t))){ var dist = Math.abs(x6.index - atIdx); if(dist < best){ best = dist; first = x6[1] ? (x6[2].charAt(0) === "e" ? +x6[1] : -+x6[1]) : 0; } }
+      var other = Lg[0] === first ? Lg[1] : Lg[0], nh2 = h0 + (other - first)/15, day = nh2 >= 24 ? " (next day)" : nh2 < 0 ? " (previous day)" : ""; nh2 = ((nh2 % 24) + 24) % 24; var mm3 = Math.round(nh2*60) % 1440, HH = Math.floor(mm3/60), MM = mm3 % 60, ap = HH < 12 ? "a.m." : "p.m.", h12 = HH % 12 || 12;
+      return out("Local time", ["Difference = " + ssF(Math.abs(other-first)) + "° = " + hm(Math.abs(other-first)/15), (other >= first ? "Eastwards: add the time" : "Westwards: subtract the time")], "Local time = " + h12 + ":" + (MM < 10 ? "0" : "") + MM + " " + ap + " (" + HH + ":" + (MM < 10 ? "0" : "") + MM + ")" + day); } }
+  m = /(?:scale(?: of| is)?) 1 ?: ?(\d+)/.exec(t);
+  if(m){ var sc = +m[1], mc = g("# ?cm\\b(?! ?\\^?2)"), gk = g("# ?km\\b");
+    if(mc !== null && /actual|ground|real|km|distance/.test(t) && !/area|sq|cm\^?2|cm²/.test(t)) return out("Map scale", ["1 cm on the map = " + ssF(sc) + " cm on the ground"], "Actual distance = " + ssF(mc*sc/100000) + " km (" + ssF(mc*sc/100) + " m)");
+    if(gk !== null && /map/.test(t)) return out("Map scale", ["Map distance = ground distance ÷ " + ssF(sc)], "Distance on the map = " + ssF(gk*100000/sc) + " cm"); }
+  if(/population density/.test(t)){ var pop = g("(?:population (?:of )?|with )# ?(?:people|persons|inhabitants)?"); var pm = R("# ?(million|billion)?(?: people| persons| inhabitants)").exec(t); if(pm) pop = +pm[1]*(pm[2] === "million" ? 1e6 : pm[2] === "billion" ? 1e9 : 1);
+    var ar = R("# ?(km\\^?2|km²|sq(?:uare)? ?(?:km|kilomet(?:re|er)s?))").exec(t);
+    if(has(pop) && ar) return out("Population density", ["Density = population / area"], "Population density = " + ssF(pop / +ar[1]) + " people per km^2"); }
+  if(/(diurnal|daily|annual) (?:temperature )?range|mean (?:daily|annual|monthly) temperature|diurnal/.test(t)){ var hi = g("(?:maximum|highest|max)(?: temperature)?(?: of [a-z ]+?)?(?: is| of| =)? #"), lw = g("(?:minimum|lowest|min)(?: temperature)?(?: is| of| =)? #");
+    if(has(hi, lw)){ var A4 = []; if(/range/.test(t)) A4.push("Temperature range = " + ssF(hi-lw) + " °C"); if(/mean/.test(t)) A4.push("Mean temperature = " + ssF((hi+lw)/2) + " °C"); if(A4.length) return out("Temperature statistics", ["Range = max - min,  mean = (max + min)/2"], A4); } }
+  if(/birth rate/.test(t) && /death rate/.test(t) && /(natural (?:increase|growth)|growth rate)/.test(t)){ var br = g("birth rate(?: of| is| =)? #"), dr = g("death rate(?: of| is| =)? #"); if(has(br, dr)) return out("Natural increase", ["Natural increase = birth rate - death rate (per 1000)"], ["Natural increase = " + ssF(br-dr) + " per 1000", "As a percentage = " + ssF((br-dr)/10) + "%"]); }
+  if(/gradient/.test(t) && /(vertical interval|horizontal (?:equivalent|distance)|v\.?i\.?|contour)/.test(t)){ var vi = R("(?:vertical interval|\\bv\\.?i\\b\\.?|height difference|difference in height)[a-z ]*?(?: =)? ?# ?(m|km|cm)?").exec(t), he = R("(?:horizontal (?:equivalent|distance)|\\bh\\.?e\\b\\.?)[a-z ]*?(?: =)? ?# ?(m|km|cm)?").exec(t);
+    if(vi && he){ var UN = {m:1,km:1000,cm:0.01}, V5 = +vi[1]*(UN[vi[2]] || 1), H5 = +he[1]*(UN[he[2]] || 1); if(V5 > 0 && H5 > 0) return out("Gradient", ["Both in metres: VI = " + ssF(V5) + ", HE = " + ssF(H5), "Gradient = VI / HE"], ["Gradient = 1 in " + ssF(H5/V5), "As a percentage = " + ssF(V5/H5*100) + "%"]); } }
+  if(/latitude/.test(t) && /distance/.test(t) && /(same (?:meridian|longitude)|along (?:a |the )?meridian)/.test(t)){ var la = [], x7, re7 = /(\d+(?:\.\d+)?) ?(?:deg )? ?(n(?:orth)?|s(?:outh)?)\b/g; while((x7 = re7.exec(t))) la.push(x7[2].charAt(0) === "n" ? +x7[1] : -+x7[1]); if(la.length === 2){ var dd = Math.abs(la[0]-la[1]); return out("Distance along a meridian", ["1° of latitude ≈ 111.2 km"], "Distance ≈ " + ssF(+(dd*111.19).toFixed(1)) + " km (" + ssF(dd) + "° difference)"); } }
+  if(/vertical exaggeration/.test(t)){ var vsc = /vertical scale(?: of| is| =)? (?:1 ?: ?(\d+)|1 ?cm (?:to|=|represents) (\d+) ?m)/.exec(t), hsc = /horizontal scale(?: of| is| =)? (?:1 ?: ?(\d+)|1 ?cm (?:to|=|represents) (\d+) ?m)/.exec(t); if(vsc && hsc){ var vd = vsc[1] ? +vsc[1] : +vsc[2]*100, hd2 = hsc[1] ? +hsc[1] : +hsc[2]*100; return out("Vertical exaggeration", ["VE = horizontal scale denominator / vertical scale denominator"], "Vertical exaggeration = " + ssF(hd2/vd) + " times"); } }
+  if(/relative humidity/.test(t)){ var ah = g("(?:absolute humidity|actual (?:water )?vapou?r(?: content| pressure)?|contains?)(?: of| is| =)? #"), sh2 = g("(?:saturation(?: point| vapou?r pressure| humidity)?|can hold|maximum capacity)(?: of| is| =)? #"); if(has(ah, sh2) && sh2 > 0) return out("Relative humidity", ["RH = actual / saturation × 100%"], "Relative humidity = " + ssF(ah/sh2*100) + "%"); }
+
+  /* ---------- biology, economics ---------- */
+  if(/hardy|allele/.test(t) && /frequency/.test(t)){ var rec = g("recessive (?:allele|gene)(?: frequency)?(?: is| of| =)? #"), dom = g("dominant (?:allele|gene)(?: frequency)?(?: is| of| =)? #"), q2 = g("(?:recessive (?:phenotype|individuals|trait)|homozygous recessive)(?: frequency| individuals)?(?: is| of| =)? #");
+    if(rec === null) rec = g("frequency of (?:the )?recessive allele(?: is| =)? #"); if(dom === null) dom = g("frequency of (?:the )?dominant allele(?: is| =)? #");
+    var q9 = rec !== null ? rec : dom !== null ? 1-dom : q2 !== null ? Math.sqrt(q2) : null;
+    if(has(q9) && q9 >= 0 && q9 <= 1){ var p9 = 1-q9; return out("Hardy–Weinberg", ["p + q = 1, p² + 2pq + q² = 1", "p = " + ssF(p9) + ", q = " + ssF(q9)], ["Heterozygotes (2pq) = " + ssF(2*p9*q9), "Homozygous dominant (p²) = " + ssF(p9*p9) + ", homozygous recessive (q²) = " + ssF(q9*q9)]); } }
+  if(/magnification/.test(t) && /eye ?piece/.test(t) && /objective/.test(t)){ var ep = g("eye ?piece(?: lens)?(?: of| is| =| magnification(?: of| is)?)? ?x? ?#"), ob = g("objective(?: lens)?(?: of| is| =| magnification(?: of| is)?)? ?x? ?#"); if(has(ep, ob)) return out("Microscope", ["Total = eyepiece × objective"], "Total magnification = " + ssF(ep*ob)); }
+  if(/\b(gdp|gnp|gross domestic product)\b/.test(t)){ var v9 = {}, x8, re8 = /\b(c|i|g|x|m) ?= ?(-?\d+(?:\.\d+)?)/g; while((x8 = re8.exec(t))) v9[x8[1]] = +x8[2];
+    if("c" in v9 && "i" in v9 && "g" in v9 && (("x" in v9) === ("m" in v9))){ var gd = v9.c + v9.i + v9.g + (v9.x || 0) - (v9.m || 0); return out("Expenditure method", ["GDP = C + I + G + (X - M)"], "GDP = " + ssF(gd)); } }
+  if(/elasticity of (demand|supply)/.test(t)){ var qq = g("quantity(?: demanded| supplied)?[a-z ]*? (?:rises?|increases?|falls?|decreases?|changes?) (?:by )?#%"), pp = g("price (?:rises?|increases?|falls?|decreases?|changes?) (?:by )?#%"); if(has(qq, pp) && pp) return out("Price elasticity", ["E = % change in quantity / % change in price (size)"], "Elasticity = " + ssF(qq/pp) + (qq/pp > 1 ? " (elastic)" : qq/pp < 1 ? " (inelastic)" : " (unit elastic)")); }
+  return null;
+}
 function solvePipeline(text){
   text = String(text).replace(/(\d)ℯ/g, "$1*e").replace(/ℯ/g, "e");
   var r = null, o;
@@ -10482,6 +10728,7 @@ function solvePipeline(text){
   try{ r = scAstro(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = scTable(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = tbSplitQuestions(text) ? null : scElectro(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
+  try{ r = tbSplitQuestions(text) ? null : scSchool(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = scScience(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines, consts:r.consts};
   try{ r = scHP(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   var multiQ = null; try{ multiQ = tbSplitQuestions(text); }catch(e){ multiQ = null; }
