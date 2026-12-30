@@ -10979,7 +10979,7 @@ function solvePipeline(text){
   try{ r = scTable(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = (tbSplitQuestions(text) && !ecOneProblem(text)) ? null : scElectro(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = scChemMulti(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
-  try{ r = scHorizontal(text) || scOrifice(text) || scBraking(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
+  try{ r = scHorizontal(text) || scOrifice(text) || scPipe(text) || scBraking(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   var multiNum = null; try{ multiNum = tbSplitQuestions(text); }catch(e){}
   try{ r = multiNum ? null : scSchool(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   if(!multiNum && cmComplex(text)) return cmUnsupported("it combines several substances or stages that I cannot solve together.");
@@ -12814,6 +12814,82 @@ function scBraking(text){
   }
   L.push({k:"note", t:"Assumes straight-line motion" + (other && sgn > 0 ? " with the other vehicle ahead and facing the same way" : "") + (sgn < 0 ? ". After the first vehicle stops, anything still moving towards it is not followed." : ".")});
   return {lines:L};
+}
+
+/* pipe flow: Darcy-Weisbach head loss with Bernoulli. Answers only when every number in the question is understood. */
+function scPipe(text){
+  var t = kText(text).replace(/m\s*\^?\s*3\s*\/\s*s|m³\s*\/\s*s/g, "m3ps").replace(/L\s*\/\s*s(?![A-Za-z^])/g, "Lps").replace(/kg\s*\/\s*m\s*\^?\s*3|kg\/m³|kg\s*m\^?-3/g, "kgpm3").replace(/m\s*\^\s*2\s*\/\s*s|m²\/s/g, "m2ps").replace(/Pa\s*[·.\-*]?\s*s(?![A-Za-z])/g, "Pas");
+  if(!/pipe/i.test(t) || !/darcy|friction factor|head loss|bernoulli/i.test(t) || /pump|turbine|manometer|venturi|parallel|branch/i.test(t)) return null;
+  var G = kG(t), g = G.v, bad = false, D = [], vs = [], p = null, pAt = 0, L = null, LD = null, f = null, Q = null, dz = null, H = null, rho = null, mu = null, nu = null, K = 0, hasK = false;
+  var body = t.split("\n").filter(function(l){ return !/^\s*\d{1,2}[.)]\s+(?!.*\d)/.test(l); }).map(function(l){ return l.replace(/^\s*\d{1,2}[.)]\s+/, ""); }).join(" ");
+  body = body.replace(/\bg\s*(?:=|is|as)\s*\d+(?:\.\d+)?(?:\s*m\/s\^2)?/gi, " ").replace(/\b(section|point|station|location|pipe)\s*\(?([12])\)?(?!\d|\.\d)/gi, "$1#$2").replace(/\b([DpvzPAV])_?([12])\b/g, "$1#$2");
+  var U = {mm:0.001, cm:0.01, m:1}, N = "(\\d+(?:\\.\\d+)?)";
+  function at(s){ return /(?:section|point|station|location|pipe)#1|[pvD]#1|inlet|entrance|larger|wider|upstream/i.test(s) ? 1 : /(?:section|point|station|location|pipe)#2|[pvD]#2|outlet|exit|smaller|narrower|downstream/i.test(s) ? 2 : 0; }
+  body.split(/[.?!;]\s+/).forEach(function(s){
+    function eat(re, fn){ s = s.replace(new RegExp(re, "gi"), function(){ var a = arguments; fn(a); return " "; }); }
+    var whole = s, here = [];
+    eat("(?:darcy(?:-weisbach)?\\s+)?friction factor\\s*(?:\\(f\\)\\s*|f\\s*)?(?:is|of|=|:)?\\s*" + N + "|\\bf\\s*=\\s*" + N, function(a){ var v = parseFloat(a[1] || a[2]); if(f !== null && f !== v) bad = true; f = v; });
+    eat("(?:minor[- ]loss|loss|entrance|exit|valve|bend)\\s*coefficients?\\s*(?:\\(?K\\)?\\s*)?(?:is|of|=|:)?\\s*" + N + "|\\bK\\s*=\\s*" + N, function(a){ K += parseFloat(a[1] || a[2]); hasK = true; });
+    eat("from\\s+" + N + "\\s*(mm|cm|m)\\s*(?:in\\s+)?(?:diameter\\s*)?to\\s+" + N + "\\s*(mm|cm|m)(?![\\w/])(?:\\s*(?:in\\s+)?diameter)?", function(a){ var x = a[1] * U[a[2].toLowerCase()], y = a[3] * U[a[4].toLowerCase()]; D.push(x, y); here.push(x, y); });
+    eat("diameters?\\s*(?:D(?:#[12])?\\s*)?(?:of\\s*|is\\s*|=\\s*)?" + N + "\\s*(mm|cm|m)\\s*and\\s*" + N + "\\s*(mm|cm|m)(?![\\w/])", function(a){ var x = a[1] * U[a[2].toLowerCase()], y = a[3] * U[a[4].toLowerCase()]; D.push(x, y); here.push(x, y); });
+    eat("(?:diameter\\s*(?:D(?:#[12])?\\s*)?(?:of\\s*|is\\s*|=\\s*)?|D(?:#[12])?\\s*=\\s*)" + N + "\\s*(mm|cm|m)(?![\\w/])|" + N + "\\s*(mm|cm|m)[- ](?:in\\s+)?(?:diameter|bore)|" + N + "\\s*(mm)\\s+pipe", function(a){ var x = a[1] ? a[1] * U[a[2].toLowerCase()] : a[3] ? a[3] * U[a[4].toLowerCase()] : a[5] * 0.001; D.push(x); here.push(x); });
+    eat("length\\s*(?:L\\s*)?(?:of\\s*|is\\s*|=\\s*)?" + N + "\\s*m(?![\\w/])|" + N + "\\s*m[- ](?:long|length|of\\s+(?:the\\s+)?pipe)|" + N + "\\s*m\\s+pipe|\\bL\\s*=\\s*" + N + "\\s*m(?![\\w/])", function(a){ var v = parseFloat(a[1] || a[2] || a[3] || a[4]); if(L !== null && L !== v) bad = true; L = v; if(here.length === 1) LD = here[0]; else if(/smaller|narrower/i.test(whole)) LD = -1; else if(/larger|wider/i.test(whole)) LD = -2; });
+    eat(N + "\\s*(m3ps|Lps)", function(a){ if(Q !== null) bad = true; Q = a[1] * (a[2].toLowerCase() === "lps" ? 0.001 : 1); });
+    eat(N + "\\s*kgpm3", function(a){ rho = parseFloat(a[1]); });
+    eat(N + "(?:\\s*[x×]\\s*10\\^?\\(?(-\\d+)\\)?)?\\s*(Pas|m2ps)", function(a){ var v = a[1] * Math.pow(10, a[2] ? +a[2] : 0); if(a[3].toLowerCase() === "pas") mu = v; else nu = v; });
+    eat(N + "\\s*(m/s)(?![\\^\\d])", function(a){ vs.push({v:parseFloat(a[1]), at:at(whole)}); });
+    eat(N + "\\s*(kPa|MPa|Pa|bar)(?![A-Za-z])", function(a){ if(p !== null) bad = true; p = a[1] * {kpa:1000, mpa:1e6, pa:1, bar:1e5}[a[2].toLowerCase()]; pAt = at(whole); });
+    eat(N + "\\s*m\\s+(higher|above|lower|below)|(?:rises?|elevation (?:gain|change|difference|rise) (?:of|is|=)?)\\s*" + N + "\\s*m(?![\\w/])", function(a){
+      var v = parseFloat(a[1] || a[3]), down = a[2] && /lower|below/i.test(a[2]);
+      if(a[2] && /tank|reservoir|surface/i.test(whole) && /outlet|exit|discharge|pipe/i.test(whole)){ H = v; return; }
+      if(a[2]){ var who = whole.split(a[2])[0].match(/(?:section|point|station|location|pipe)#[12]|inlet|entrance|outlet|exit/gi); if(who && at(who[who.length - 1]) === 1) down = !down; }
+      dz = down ? -v : v; });
+    if(/\d/.test(s.replace(/#[12]|H2O|\b[12]\s*(?=and\b|to\b)/g, ""))) bad = true;
+  });
+  if(dz === null && /horizontal/i.test(t)) dz = 0;
+  var uniq = []; D.forEach(function(d){ if(uniq.indexOf(d) < 0) uniq.push(d); }); D = uniq;
+  if(bad || !D.length || D.length > 2 || L === null) return null;
+  var big = Math.max.apply(null, D), small = Math.min.apply(null, D), two = D.length === 2;
+  var d1 = two ? D[0] : D[0], d2 = two ? D[1] : D[0];
+  var Df = !two ? D[0] : LD === -1 ? small : LD === -2 ? big : LD;
+  var out = [{k:"head", t:"Pipe flow: Bernoulli with Darcy–Weisbach head loss"}];
+  function S(x){ out.push({k:"step", t:x}); } function A(x){ out.push({k:"ans", t:x}); } function miss(x){ out.push({k:"note", t:"Not computed: " + x}); }
+  if(!Df){ miss("the head loss. There are two diameters and the text does not say which pipe is " + L + " m long."); return {lines:out}; }
+  if(rho === null){ rho = 1000; if(!/water/i.test(t) && p !== null) return null; }
+  if(mu !== null && nu === null) nu = mu / rho;
+  function area(d){ return Math.PI * d * d / 4; }
+  var vf = null;
+  if(Q === null && vs.length === 1){ var w = vs[0].at, dv = !two ? D[0] : w === 1 ? d1 : w === 2 ? d2 : null; if(dv === null) return null; Q = vs[0].v * area(dv); }
+  else if(vs.length > (Q === null ? 1 : 0)) return null;
+  S(G.note + "   ρ = " + rho + " kg/m³");
+  if(Q === null){
+    if(H === null || two) return null;
+    if(f === null){ miss("the flow velocity and head loss. The friction factor is not given."); return {lines:out}; }
+    var tot = 1 + f * L / Df + K; vf = Math.sqrt(2 * g * H / tot); Q = vf * area(Df);
+    S("Bernoulli from the tank surface to the outlet: H = (v²/2g)·(1 + f·L/D" + (hasK ? " + ΣK" : "") + ")");
+    S("v = √(2·" + g + "·" + H + " / " + kF(tot) + ")");
+    A("Theoretical velocity (no losses) = " + kF(Math.sqrt(2 * g * H)) + " m/s"); A("Actual velocity = " + kF(vf) + " m/s"); A("Flow rate Q = " + kF(Q) + " m³/s"); A("Total head loss = H − v²/2g = " + kF(H - vf * vf / (2 * g)) + " m");
+  }
+  var v1 = Q / area(d1), v2 = Q / area(d2); vf = Q / area(Df);
+  if(two) { A("Velocity in the " + d1 + " m section = " + kF(v1) + " m/s"); A("Velocity in the " + d2 + " m section = " + kF(v2) + " m/s"); }
+  else if(H === null) A("Velocity v = " + kF(vf) + " m/s   (Q = " + kF(Q) + " m³/s)");
+  if(nu !== null){ var Re = vf * Df / nu; A("Reynolds number = " + kF(Re)); if(f === null && Re < 2300){ f = 64 / Re; S("Laminar flow, so f = 64/Re = " + kF(f)); } }
+  if(f === null){ miss("the friction head loss. The friction factor is not given" + (nu !== null ? " and the flow is not laminar." : ".")); return {lines:out}; }
+  var hf = f * L / Df * vf * vf / (2 * g), hm = K * vf * vf / (2 * g);
+  S("h_f = f·(L/D)·v²/2g = " + f + " × (" + L + "/" + Df + ") × " + kF(vf) + "² / (2×" + g + ")");
+  A("Friction head loss h_f = " + kF(hf) + " m"); A("Pressure drop from friction = ρ·g·h_f = " + kF(rho * g * hf / 1000) + " kPa");
+  if(hasK && H === null) A("Minor losses = " + kF(hm) + " m,  total head loss = " + kF(hf + hm) + " m");
+  if(p !== null){
+    if(dz === null) miss("the second pressure. The height difference between the sections is not given (and the pipe is not said to be horizontal).");
+    else if(two && !pAt) miss("the second pressure. The text does not say at which section the " + p / 1000 + " kPa applies.");
+    else { var from = pAt === 2 ? 2 : 1, hl = hf + hm, p1, p2;
+      if(from === 1){ p2 = p + rho * (v1 * v1 - v2 * v2) / 2 - rho * g * (dz + hl); A("Pressure at section 2 = " + kF(p2 / 1000) + " kPa"); }
+      else { p1 = p + rho * (v2 * v2 - v1 * v1) / 2 + rho * g * (dz + hl); A("Pressure at section 1 = " + kF(p1 / 1000) + " kPa"); }
+      if((from === 1 ? p2 : p1) < 0) out.push({k:"note", t:"A negative pressure is only possible as a gauge pressure (below atmospheric). If the given pressure is absolute, check the question's figures."});
+      S("Bernoulli: p₁/ρg + v₁²/2g + z₁ = p₂/ρg + v₂²/2g + z₂ + h_L,   z₂ − z₁ = " + dz + " m, flow from 1 to 2"); }
+  }
+  out.push({k:"note", t:"Assumes steady incompressible flow from section 1 to section 2" + (hasK ? "." : ", with no minor losses.")});
+  return {lines:out};
 }
 
 function scSci5(text){
