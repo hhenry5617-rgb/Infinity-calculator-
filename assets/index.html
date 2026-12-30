@@ -12528,11 +12528,47 @@ function cmGivenM(t){ var M = {}; cmAll(/\b([A-Z][A-Za-z0-9()]*)\s*(?:=|is|\()\s
   cmAll(/\b([A-Z][A-Za-z0-9()]*)\s*\(\s*molar mass\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)\s*g/g, t).forEach(function(m){ M[m[1]] = parseFloat(m[2]); }); return M; }
 function cmNoM(t){ return t.replace(/\d+(?:\.\d+)?\s*g\s*(?:\/\s*mol(?:e)?|mol\s*\^?-1)/g, " "); }
 function cmUnsupported(why){ return {lines:[{k:"head", t:"Multi-step chemistry problem"}, {k:"err", t:"Unsupported multi-step problem: " + why}, {k:"note", t:"This needs more than a single-species mass ↔ mole conversion, so I have not converted one of its numbers and presented that as the answer. Ask one step at a time, or type the equations with symbols."}]}; }
+/* the acid put in: its volume must not be mistaken for the gas volume */
+function cmAcid(t){
+  var V = "(\\d+(?:\\.\\d+)?)\\s*(mL|cm\\^?3|cm³|L|dm\\^?3|dm³)", C = "(\\d+(?:\\.\\d+)?)\\s*(?:M\\b|mol\\s*\\/\\s*(?:L|dm\\^?3|dm³)|mol\\s*(?:L|dm)\\^?-\\s*[13])", A = "(?:HCl|hydrochloric acid|H2SO4|sul(?:ph|f)uric acid)";
+  var tries = [[V + "\\s*(?:of\\s+)?(?:an?\\s+)?" + C + "\\s*(?:solution of\\s+|aqueous\\s+|dilute\\s+)?" + A, 1, 3], [C + "\\s*" + A + "\\s*(?:\\(aq\\)\\s*)?(?:solution\\s*)?\\(?\\s*" + V, 2, 1], [V + "\\s*(?:of\\s+)?" + A + "\\s*(?:\\(aq\\)\\s*)?(?:solution\\s*)?(?:of concentration\\s*|\\(\\s*)" + C, 1, 3]], i, m;
+  for(i = 0; i < tries.length; i++){ m = new RegExp(tries[i][0], "i").exec(t); if(m){ var vi = tries[i][1], v = parseFloat(m[vi]), u = m[vi + 1], c = parseFloat(m[tries[i][2]]);
+    return {V:v * (/^(?:m|cm)/i.test(u) ? 0.001 : 1), c:c, di:/H2SO4|sul(?:ph|f)uric/i.test(m[0]), rest:t.slice(0, m.index) + " ACID " + t.slice(m.index + m[0].length)}; } }
+  return {V:null, rest:t};
+}
+/* later parts of an alloy question: leftover acid, NaOH to neutralise it, and using the H2 on CuO */
+function cmFollow(t, n, acid, L){
+  function S(x){ L.push({k:"step", t:x}); } function A(x){ L.push({k:"ans", t:x}); } function miss(x){ L.push({k:"note", t:"Not computed: " + x}); }
+  var asksAcid = /unreacted|remain\w*[^.?]*(?:acid|HCl|H2SO4)|excess acid|back[- ]?titrat|neutrali[sz]/i.test(t) && /NaOH|KOH|unreacted|remain|neutrali[sz]/i.test(t);
+  if(asksAcid){
+    if(acid.V === null) miss("the leftover acid and the NaOH volume. They need the volume and concentration of the acid that was added at the start (for example “250.0 mL of 1.50 M HCl”), which is not in the text.");
+    else {
+      var n0 = acid.V * acid.c * (acid.di ? 2 : 1), left = n0 - 2 * n, name = acid.di ? "H2SO4" : "HCl";
+      S("Acid added: " + cmF(acid.V) + " L × " + acid.c + " mol/L = " + cmF(acid.V * acid.c) + " mol " + name + (acid.di ? " = " + cmF(n0) + " mol H+" : ""));
+      S("Every mole of H2 uses 2 mol of H+, so used = 2 × " + cmF(n) + " = " + cmF(2 * n) + " mol");
+      if(left < 0) L.push({k:"err", t:"The data are inconsistent: the acid given (" + cmF(n0) + " mol H+) is less than the " + cmF(2 * n) + " mol needed, so it is not in excess."});
+      else {
+        A(name + " left unreacted = " + cmF(acid.di ? left / 2 : left) + " mol");
+        var na = /(\d+(?:\.\d+)?)\s*(?:M\b|mol\s*\/\s*(?:L|dm\^?3|dm³))\s*(NaOH|KOH|sodium hydroxide|potassium hydroxide)/i.exec(t);
+        if(na) A("Volume of " + na[1] + " M " + na[2] + " to neutralise it = " + cmF(left / parseFloat(na[1]) * 1000) + " mL");
+        else if(/NaOH|KOH|hydroxide/i.test(t)) miss("the alkali volume. Its concentration is not given.");
+      }
+    }
+  }
+  if(/CuO|copper\s*\(?(?:II)?\)?\s*oxide/i.test(t) && /\bCu\b|copper/i.test(t)){
+    var y = /(\d+(?:\.\d+)?)\s*%\s*(?:percent(?:age)?\s+)?yield|yield\s*(?:of|is|=)\s*(\d+(?:\.\d+)?)\s*%/i.exec(t), M = /Cu(?:\(s\))?\s*\(?\s*(?:M|molar mass)\s*=\s*(\d+(?:\.\d+)?)/i.exec(t) || /\bCu\s*=\s*(\d+(?:\.\d+)?)\s*g/i.exec(t);
+    var yf = y ? parseFloat(y[1] || y[2]) / 100 : 1, Mc = M ? parseFloat(M[1]) : 63.546;
+    S("CuO + H2 → Cu + H2O  (1 mol H2 gives 1 mol Cu): theoretical n(Cu) = " + cmF(n) + " mol = " + cmF(n * Mc) + " g");
+    A("Mass of Cu obtained = " + cmF(n * yf * Mc) + " g" + (y ? "   (at " + cmF(yf * 100) + " % yield)" : "   (theoretical, no yield given)"));
+  }
+  String(t).split("\n").forEach(function(l){ var q = /^\s*\d{1,2}[.)]\s+(.+)$/.exec(l); if(q && !/H2\b|hydrogen|Fe\b|Al\b|alloy|mixture|composition|percent|mass|acid|HCl|NaOH|KOH|Cu\b|copper|neutrali|mole/i.test(q[1])) miss(q[1]); });
+}
 function cmMixture(t){
   if(!/\b(?:mixture|alloy|sample)\b/i.test(t) || !/\bHCl\b|hydrochloric|H2SO4|sul(?:ph|f)uric|\bacid\b/i.test(t) || !/\bH2\b|hydrogen/i.test(t)) return null;
   var found = [], k; for(k in CM_METAL){ var nm = CM_METAL[k][0]; if(new RegExp("\\b" + nm + (nm === "aluminium" ? "|\\baluminum" : "") + "\\b", "i").test(t) || new RegExp("(?:\\bof|\\band|,|contain(?:s|ing))\\s+" + k + "\\b(?![A-Z0-9a-z])").test(t)) found.push(k); }
   if(found.length !== 2 || !/excess/i.test(t)) return null;
-  var tm = cmNoM(t), ms = cmAll(/(\d+(?:\.\d+)?)\s*(mg|g|kg)\b(?!\s*\/)/g, tm); if(ms.length !== 1) return null;
+  var tm = cmNoM(t), ms = cmAll(/(\d+(?:\.\d+)?)\s*(mg|g|kg)\b(?!\s*\/)/g, tm), seen = {}; ms = ms.filter(function(x){ var k2 = parseFloat(x[1]) + x[2]; if(seen[k2]) return false; return seen[k2] = true; }); if(ms.length !== 1) return null;
+  var acid = cmAcid(tm); tm = acid.rest;
   var mass = parseFloat(ms[0][1]) * {mg:0.001, g:1, kg:1000}[ms[0][2]], given = cmGivenM(t), L = [{k:"head", t:"Metal mixture + excess acid — two equations, two unknowns"}];
   function S(x){ L.push({k:"step", t:x}); } function A(x){ L.push({k:"ans", t:x}); } function N(x){ L.push({k:"note", t:x}); }
   var a = found[0], b = found[1], Ma = given[a] || CM_METAL[a][1], Mb = given[b] || CM_METAL[b][1], za = CM_METAL[a][2], zb = CM_METAL[b][2], n = null, m;
@@ -12562,6 +12598,7 @@ function cmMixture(t){
   A("mass of " + a + " = " + cmF(x) + " g   (" + cmF(100 * x / mass) + " %)");
   A("mass of " + b + " = " + cmF(y) + " g   (" + cmF(100 * y / mass) + " %)");
   A(a + ": " + cmF(x / Ma) + " mol = " + (x / Ma * 6.02214076e23).toExponential(4) + " atoms;   " + b + ": " + cmF(y / Mb) + " mol = " + (y / Mb * 6.02214076e23).toExponential(4) + " atoms");
+  cmFollow(t, n, acid, L);
   N("Assumes ideal-gas behaviour and complete reaction" + (found.indexOf("Fe") >= 0 ? "; iron dissolves as Fe²⁺" : "") + ".");
   return {lines:L};
 }
@@ -12589,7 +12626,7 @@ function cmVent(t){
   return {lines:L};
 }
 function cmYield(t){
-  if(!/percent(?:age)?\s+yield|%\s*yield/i.test(t) || /theoretical|expected/i.test(t)) return null;
+  if(!/percent(?:age)?\s+yield|%\s*yield/i.test(t) || /theoretical|expected|mixture|alloy/i.test(t)) return null;
   var tm = cmNoM(t).replace(/\([^()]*molar mass[^()]*\)/gi, " "), ms = cmAll(/(\d+(?:\.\d+)?)\s*(?:g|grams)\s+(?:of\s+)?(?:pure\s+)?([A-Z][A-Za-z0-9()]*)/g, tm);
   if(ms.length !== 2) return /\d\s*g\b/.test(tm) ? cmUnsupported("a percentage yield needs the theoretical yield, or the masses written with their formulas (for example “25.0 g of CaCO3 gives 12.0 g of CaO”).") : null;
   var fa, fb; try{ fa = s5Formula(ms[0][2]); fb = s5Formula(ms[1][2]); }catch(e){ return cmUnsupported("I could not read the formulas."); }
