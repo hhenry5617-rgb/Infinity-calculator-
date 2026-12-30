@@ -10222,6 +10222,7 @@ function ecAfter(o){
   var c0 = C[0][0], vol = /^(?:mL|ml|cm)/.test(V[0][1]) ? V[0][0] / 1000 : V[0][0];
   if(!(c0 > 0) || !(vol > 0)) return no("the concentration or volume is zero");
   var c1 = c0 - o.moles / vol, ion = ecIon(el);
+  out.n0 = c0 * vol;
   out.lines.push({k:"step", t:"Starting moles of " + ion + " = " + c0 + " × " + ecF(vol) + " = " + ecF(c0 * vol) + " mol;  removed = " + ecF(o.moles) + " mol  (volume taken as constant)"});
   if(c1 <= 0){ out.lines.push({k:"err", t:"That charge would remove more " + ion + " than the solution holds, so it runs out before the time ends" + (o.Ar ? ": at most " + ecF(c0 * vol * o.Ar) + " g can deposit, not the mass shown above" : "") + ". Check the question's figures."}); out.conc = true; return no("the metal ions run out"); }
   out.lines.push({k:"ans", t:"Final [" + ion + "] = " + c0 + " − " + ecF(o.moles / vol) + " = " + ecF(c1) + " mol/dm³"}); out.conc = true;
@@ -10236,18 +10237,19 @@ function ecAfter(o){
   if(ec === null){ ec = EC_M[el][3]; src.push("E°(" + ion + "/" + el + ") = " + ec + " V"); }
   if(ea === null){ ea = 1.23; src.push("E°(O₂/H₂O) = 1.23 V"); }
   if(standardOnly){ out.lines.push({k:"ans", t:"Standard cell potential E° = E°cathode − E°anode = " + ec + " − " + ea + " = " + ecF(ec - ea) + " V"}); out.pot = true; return out; }
-  if(/h2so4|sul(?:ph|f)uric|nitric|acidified|buffer|\bph\s*(?:=|of|is)/.test(low)) return no("the solution starts with acid or a set pH, which is not handled");
+  var pm = /\bph\s*(?:=|of|is|at)?\s*(\d+(?:\.\d+)?)/.exec(low), pH = pm ? parseFloat(pm[1]) : null, buf = /buffer|ph\s+(?:is\s+)?(?:held|kept|maintained)/.test(low);
+  if(/h2so4|sul(?:ph|f)uric|nitric/.test(low) || pH === null && /acidified|buffer/.test(low)) return no("the solution starts with acid whose pH is not given");
   if(/(?:initial|start)[^.?;]{0,30}(?:potential|voltage|e\.?m\.?f)/.test(low)) return no("the starting potential needs the starting pH, which is not given");
   var T = 298.15, tNote = "T = 298.15 K (assumed, none given)";
   if((m = /(\d+(?:\.\d+)?)\s*K(?![\w\/])/.exec(t))){ T = parseFloat(m[1]); tNote = "T = " + T + " K"; }
   else if((m = /(\d+(?:\.\d+)?)\s*(?:°\s*C|deg(?:rees?)?\s*C(?:elsius)?)\b/.exec(t))){ T = parseFloat(m[1]) + 273.15; tNote = "T = " + ecF(T) + " K"; }
   var Rg = (m = /\bR\s*=\s*(8\.\d+)/.exec(t)) ? parseFloat(m[1]) : 8.314;
   var pO = 1, pNote = "O₂ at 1 atm (assumed)";
-  if((m = /p\s*\(?\s*O2\s*\)?\s*=\s*(\d*\.?\d+)\s*(?:atm|bar)/i.exec(t))){ pO = parseFloat(m[1]); pNote = "p(O₂) = " + pO + " atm"; }
-  var h = o.z * o.moles / vol, RTF = Rg * T / o.F;
+  if((m = /p\s*\(?\s*O2\s*\)?\s*=\s*(\d*\.?\d+)\s*(atm|bar|kPa)/i.exec(t) || /partial\s+pressure\s+of\s+(?:O2|oxygen)[^0-9]{0,40}(\d*\.?\d+)\s*(atm|bar|kPa)/i.exec(t))){ var u = m[2].toLowerCase(); pO = parseFloat(m[1]) / (u === "kpa" ? 100 : 1); pNote = "p(O₂) = " + m[1] + " " + m[2]; }
+  var made = o.z * o.moles / vol, h = pH === null ? made : (buf ? Math.pow(10, -pH) : Math.pow(10, -pH) + made), RTF = Rg * T / o.F;
   var Ec = ec + RTF / o.z * Math.log(c1), Ea = ea + RTF / 4 * Math.log(pO * Math.pow(h, 4));
   if(src.length) out.lines.push({k:"note", t:"Table values used because the question gave none: " + src.join(", ") + "."});
-  out.lines.push({k:"step", t:"Anode: 2H₂O → O₂ + 4H⁺ + 4e⁻, so [H⁺] = " + o.z + " × " + ecF(o.moles) + " / " + ecF(vol) + " = " + ecF(h) + " mol/dm³  (starting [H⁺] neglected)"});
+  out.lines.push({k:"step", t:pH !== null && buf ? "The solution is buffered, so [H⁺] stays at 10^(−" + pH + ") = " + ecF(h) + " mol/dm³" : "Anode: 2H₂O → O₂ + 4H⁺ + 4e⁻, so [H⁺] = " + (pH === null ? "" : "10^(−" + pH + ") + ") + o.z + " × " + ecF(o.moles) + " / " + ecF(vol) + " = " + ecF(h) + " mol/dm³" + (pH === null ? "  (starting [H⁺] neglected)" : "")});
   out.lines.push({k:"step", t:tNote + ",  R = " + Rg + " J/(mol·K),  " + pNote});
   out.lines.push({k:"step", t:"Cathode: E = E° + (RT/" + o.z + "F) ln[" + ion + "] = " + ec + " + " + ecF(RTF / o.z) + " × ln(" + ecF(c1) + ") = " + ecF(Ec) + " V"});
   out.lines.push({k:"step", t:"Anode (as a reduction): E = E° + (RT/4F) ln(p(O₂)[H⁺]⁴) = " + ea + " + " + ecF(RTF / 4) + " × ln(" + pO + " × " + ecF(h) + "⁴) = " + ecF(Ea) + " V"});
@@ -10312,13 +10314,25 @@ function ecFaraday(text){
     var miss = [];
     var askC = /(?:final|remaining|new)\s+(?:\[|concentration)|concentration\s+of[^.?;]{0,40}(?:after|remain|end)|final\s+molarity/.test(low0);
     var askE = /nernst|(?:find|calculate|determine|what is)[^.?;]{0,40}(?:cell potential|cell voltage|e\.?m\.?f|e\s*cell|decomposition voltage)/.test(low0);
-    if(askC || askE){
+    var askX = /completely\s+(?:exhausted|depleted|removed|consumed|deposited)|(?:is|are|been)\s+exhausted|until[^.?;]{0,60}(?:exhaust|deplet)/.test(low0);
+    if(askC || askE || askX){
       var mol = wantI ? (mass !== null && Ar ? mass / Ar : null) : (Qd !== null && z ? Qd / (z * F) : null);
       var af = ecAfter({t:t, low:low0, sym:sym, z:z, moles:mol, F:F, Ar:Ar});
       /* the concentration lines are shown when asked for, or as the working that the potential needs */
       L = L.concat(af.lines);
       if(askC && !af.conc) miss.push("the final ion concentration" + (af.why ? " (" + af.why + ")" : ""));
       if(askE && !af.pot) miss.push("the cell potential" + (af.why ? " (" + af.why + ")" : ""));
+      if(askX){
+        if(af.n0 && z){
+          L.push({k:"step", t:"Limiting case: all " + ecF(af.n0) + " mol of " + ecIon(sym) + " deposited, at " + ecF(eff * 100) + " % efficiency"});
+          L.push({k:"ans", t:"Total charge needed = n × " + z + " × F / efficiency = " + ecF(af.n0) + " × " + z + " × " + F + " / " + eff + " = " + ecF(af.n0 * z * F / eff) + " C"});
+          if(/which|what[^.?;]{0,30}(?:process|reaction)|next|dominat/.test(low0)){
+            if(EC_M[sym][3] > 0){ var ph = /\bph\s*(?:=|of|is|at)?\s*(\d+(?:\.\d+)?)/.exec(low0);
+              L.push({k:"ans", t:"Next, hydrogen evolution takes over at the cathode: 2H⁺ + 2e⁻ → H₂ (in neutral solution: 2H₂O + 2e⁻ → H₂ + 2OH⁻)" + (ph && /buffer/.test(low0) ? ".  At pH " + ph[1] + " and p(H₂) = 1 bar, E = −0.0592 × " + ph[1] + " = " + ecF(-0.05916 * parseFloat(ph[1])) + " V" : "")}); }
+            else miss.push("which cathode process follows");
+          }
+        } else miss.push("the charge needed to use up the ion" + (af.why ? " (" + af.why + ")" : ""));
+      }
     }
     if(/(?:find|calculate|determine|what is)[^.?;]{0,30}(?:energy|power)/.test(low0)) miss.push("the electrical energy");
     if(/(?:find|calculate|determine|what is)[^.?;]{0,30}thickness/.test(low0)) miss.push("the thickness of the deposit");
@@ -10370,7 +10384,7 @@ function scElectro(text){
   if(calc && /volume|gas/i.test(t)) notes = notes.filter(function(n){ return /sulphuric|brine|graphite/i.test(n[0]); });
   else if(calc && /faraday|deposit/i.test(t) && /\d\s*A\b/.test(t)) notes = [];
   var L = [];
-  notes.forEach(function(n){ L.push({k:"head", t:n[0]}); if(n[3]) L.push({k:"svg", t:n[3]()}); n[2].forEach(function(x){ L.push({k:"step", t:x}); }); });
+  notes.forEach(function(n){ L.push({k:"head", t:n[0]}); if(n[3]) L.push({k:"svg", t:n[3]()}); n[2].forEach(function(x){ if(/buffer/i.test(t)) x = x.replace(", and the solution becomes acidic (sulphuric acid)", ""); L.push({k:"step", t:x}); }); });
   if(calc) L = L.concat(calc.lines);
   if(notes.length) L.push({k:"note", t:"The written explanation is a study note stored inside the app (it is not computed). Check it against your own textbook's wording."});
   L.push({k:"note", t:"Precision note: chemistry answers are rounded to about 3–4 significant figures, matching the data."});
