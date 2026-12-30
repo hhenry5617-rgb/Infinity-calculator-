@@ -10965,6 +10965,7 @@ function solvePipeline(text){
   try{ r = scTable(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = (tbSplitQuestions(text) && !ecOneProblem(text)) ? null : scElectro(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = scChemMulti(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
+  try{ r = scHorizontal(text) || scOrifice(text) || scBraking(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   var multiNum = null; try{ multiNum = tbSplitQuestions(text); }catch(e){}
   try{ r = multiNum ? null : scSchool(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   if(!multiNum && cmComplex(text)) return cmUnsupported("it combines several substances or stages that I cannot solve together.");
@@ -12638,7 +12639,7 @@ function scIsProse(text){ var w = String(text).replace(/\b(?:sqrt|sinh?|cosh?|ta
 function scMultiBody(text){
   var t = String(text), obj = "(?:car|vehicle|train|ball|stone|runner|cyclist|particle|body|truck|object)";
   if(!/accelerat|decelerat|brak|reaction time|from rest/i.test(t)) return false;
-  return new RegExp("\\b" + obj + "\\s*(?:1|A)\\b[\\s\\S]*\\b" + obj + "\\s*(?:2|B)\\b").test(t) || new RegExp("\\b(?:first|one)\\s+" + obj + "\\b[\\s\\S]*\\b(?:second|other|another)\\s+" + obj + "\\b", "i").test(t) || /reaction time/i.test(t);
+  return new RegExp("\\b" + obj + "\\s*(?:1|A)\\b[\\s\\S]*\\b" + obj + "\\s*(?:2|B)\\b").test(t) || new RegExp("\\b(?:first|one)\\s+" + obj + "\\b[\\s\\S]*\\b(?:second|other|another)\\s+" + obj + "\\b", "i").test(t) || /reaction time/i.test(t) && /brak|decelerat/i.test(t);
 }
 function scUnsupportedWords(why){ return {lines:[{k:"head", t:"Word problem"}, {k:"err", t:"Unsupported multi-step word problem" + (why ? ": " + why : ".")}, {k:"note", t:"I have not mixed its numbers into one formula. Ask one step at a time (one object, one stage), or type the equations with symbols, for example  s = u*t + 0.5*a*t^2, u = 20, a = -4.5, t = 2, find s."}]}; }
 /* the general (text) solver used when no domain solver matched */
@@ -12658,6 +12659,110 @@ function solveTail(text0, seed){
   res.goalInfo = ex.goal && res.vars.hasOwnProperty(ex.goal) ? {goal:ex.goal, label:ex.label, unit:ex.unit} : null;
   res.pre = pre;
   return res;
+}
+
+/* ===== horizontal launch, orifice flow and braking with a reaction time ===== */
+var KN = "(-?\\d+(?:\\.\\d+)?)";
+function kF(x){ return String(+x.toPrecision(4)); }
+function kText(text){ return String(text).replace(/[−–]/g, "-").replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/\b(?:metres?|meters?)\b/g, "m").replace(/\bm\s*s\s*(?:\^?-2|⁻²)/g, "m/s^2").replace(/\bm\s*s\s*(?:\^?-1|⁻¹)/g, "m/s").replace(/m\s*\/\s*s\s*(?:\^\s*2|²)/g, "m/s^2"); }
+function kQ(text){ var q = []; String(text).split("\n").forEach(function(l){ var m = /^\s*\d{1,2}[.)]\s+(.+)$/.exec(l); if(m) q.push(m[1]); }); return q; }
+function kRead(re, t){ var m = re.exec(t); return m ? parseFloat(m[1]) : null; }
+function kG(t){ var v = kRead(new RegExp("\\bg\\s*(?:=|is|as)\\s*" + KN), t); return v === null ? {v:9.81, note:"I used g = 9.81 m/s^2."} : {v:v, note:"g = " + v + " m/s^2 (as given)."}; }
+function scHorizontal(text){
+  var t = kText(text), low = t.toLowerCase();
+  if(!/horizontal/.test(low) || /above the horizontal|below the horizontal|to the horizontal|angle of (?:projection|elevation|depression)|°|\bdegrees\b|inclin|slope|air resistance(?! (?:is |may be )?(?:neglected|ignored))|drag|bounc|rebound|moving (?:platform|car|train)|\btwo\b|second (?:ball|stone|body)/.test(low)) return null;
+  if(!/thrown|launch|project|fired|shot|kicked|rolls?\b|rolling|leaves|slides off|dropped from .*aircraft|horizontal(?:ly)? (?:with|at)|horizontal (?:speed|velocity)/.test(low)) return null;
+  var sp = t.match(new RegExp(KN + "\\s*m/s(?![\\^²\\d])", "g")) || []; if(sp.length !== 1) return null;
+  var u = parseFloat(sp[0]);
+  var h = kRead(new RegExp("height\\s*(?:of\\s*|=\\s*|is\\s*)?" + KN + "\\s*m(?![\\w/])"), low);
+  if(h === null) h = kRead(new RegExp(KN + "\\s*m[- ](?:high|tall|above)\\b"), low);
+  if(h === null) h = kRead(new RegExp("(?:cliff|table|building|tower|roof|bench|platform|bridge)\\s*(?:which is |that is |of )?" + KN + "\\s*m(?![\\w/])"), low);
+  if(h === null) h = kRead(new RegExp("from\\s+(?:a\\s+)?" + KN + "\\s*m\\s+(?:cliff|table|building|tower|roof|bench|platform|bridge)"), low);
+  if(h === null || !(h > 0) || !(u > 0)) return null;
+  var G = kG(t), g = G.v, T = Math.sqrt(2 * h / g), R = u * T, vy = g * T, v = Math.sqrt(u * u + vy * vy), ang = Math.atan2(vy, u) * 180 / Math.PI;
+  var L = [{k:"head", t:"Horizontal launch: motion splits into horizontal and vertical parts"},
+    {k:"step", t:"u = " + u + " m/s horizontally, h = " + h + " m.  " + G.note},
+    {k:"step", t:"Vertical: h = ½·g·t²  →  t = √(2·" + h + "/" + g + ")"},
+    {k:"step", t:"Horizontal: range = u·t.   At impact: vy = g·t, speed = √(u² + vy²)"},
+    {k:"ans", t:"Time of flight = " + kF(T) + " s"}, {k:"ans", t:"Horizontal distance = " + kF(R) + " m"},
+    {k:"ans", t:"Vertical velocity at impact = " + kF(vy) + " m/s"}, {k:"ans", t:"Impact speed = " + kF(v) + " m/s, at " + kF(ang) + "° below the horizontal"}];
+  var m = kRead(new RegExp("mass\\s*(?:of\\s*|=\\s*|is\\s*)?" + KN + "\\s*kg"), low);
+  if(/kinetic energy/.test(low) && m !== null) L.push({k:"ans", t:"Kinetic energy at impact = ½·m·v² = " + kF(0.5 * m * v * v) + " J"});
+  else if(m !== null) L.push({k:"note", t:"The mass (" + m + " kg) is not needed: the motion does not depend on it."});
+  kQ(text).forEach(function(q){ if(!/time|how long|how far|distance|range|speed|velocity|angle|direction|impact|strike|hit|land|reach/i.test(q) || /energy|momentum|force/i.test(q) && !(/kinetic energy/i.test(q) && m !== null)) L.push({k:"note", t:"Not computed: " + q}); });
+  L.push({k:"note", t:"Assumes no air resistance."});
+  return {lines:L};
+}
+function scOrifice(text){
+  var t = kText(text), low = t.toLowerCase();
+  if(!/orifice/.test(low)) return null;
+  var h = kRead(new RegExp(KN + "\\s*m\\s+(?:below|under|beneath)\\s+(?:the\\s+)?(?:free\\s+)?(?:water\\s+|liquid\\s+)?(?:free\\s+)?surface"), low);
+  if(h === null) h = kRead(new RegExp("\\bhead\\s*(?:of\\s*(?:water\\s*)?|=\\s*|is\\s*)" + KN + "\\s*m(?![\\w/])"), low);
+  if(h === null || !(h > 0)) return null;
+  var dm = new RegExp("diameter\\s*(?:of\\s*|=\\s*|is\\s*)?" + KN + "\\s*(mm|cm|m)(?![\\w/])").exec(low) || new RegExp(KN + "\\s*(mm|cm|m)[- ](?:in )?diameter").exec(low);
+  var d = dm ? parseFloat(dm[1]) * {mm:0.001, cm:0.01, m:1}[dm[2]] : null;
+  function co(name, sym){ var v = kRead(new RegExp("coefficient of " + name + "\\s*(?:\\(\\s*c" + sym + "\\s*\\)\\s*)?(?:is\\s*|of\\s*|=\\s*)?" + KN), low); return v !== null ? v : kRead(new RegExp("\\bc_?" + sym + "\\s*(?:=|is)\\s*" + KN), low); }
+  var Cd = co("discharge", "d"), Cv = co("velocity", "v"), Cc = co("contraction", "c"), from = "";
+  if(Cv === null && Cd !== null && Cc !== null){ Cv = Cd / Cc; from = " (from Cd/Cc)"; }
+  if(Cd === null && Cv !== null && Cc !== null) Cd = Cv * Cc;
+  var G = kG(t), g = G.v, vt = Math.sqrt(2 * g * h);
+  var L = [{k:"head", t:"Flow through a small orifice (Torricelli)"}, {k:"step", t:"Head h = " + h + " m.  " + G.note}, {k:"step", t:"Theoretical velocity: v = √(2·g·h)"}, {k:"ans", t:"Theoretical velocity = " + kF(vt) + " m/s"}];
+  if(Cv !== null) L.push({k:"ans", t:"Actual velocity = Cv·v = " + kF(Cv * vt) + " m/s   (Cv = " + kF(Cv) + from + ")"}, {k:"ans", t:"Head loss = h·(1 − Cv²) = " + kF(h * (1 - Cv * Cv)) + " m"});
+  else L.push({k:"note", t:"Not computed: actual velocity and head loss. They need the coefficient of velocity Cv (or Cd together with Cc)" + (Cd !== null ? "; the coefficient of discharge alone does not give them." : ".")});
+  if(d !== null){ var A = Math.PI * d * d / 4; L.push({k:"step", t:"Area A = π·d²/4 = " + kF(A) + " m²"}, {k:"ans", t:"Theoretical discharge = A·v = " + kF(A * vt) + " m³/s"}); if(Cd !== null) L.push({k:"ans", t:"Actual discharge = Cd·A·v = " + kF(Cd * A * vt) + " m³/s"}); }
+  return {lines:L};
+}
+/* one vehicle with a reaction time and braking; optionally something ahead of it (still or moving) */
+function scBraking(text){
+  var raw = kText(text), low = raw.toLowerCase();
+  if(!/brak|decelerat/.test(low) || /coefficient|friction|incline|slope|then accelerat|overtak/.test(low)) return null;
+  var tr = kRead(new RegExp("reaction time\\s*(?:of\\s*|is\\s*|=\\s*)?" + KN + "\\s*s(?![\\w/])"), low);
+  if(tr === null) tr = kRead(new RegExp(KN + "\\s*s(?:econds?)?\\s+reaction time"), low);
+  if(tr === null) return null;
+  var lab = {"2":2, "b":2, "1":1, "a":1};
+  var body = raw.replace(/\b(car|vehicle|train|truck)\s*([12AB])\b/gi, function(m, w, k){ return " OBJ" + lab[k.toLowerCase()] + " "; })
+    .replace(/\b(?:the\s+)?first\s+(?:car|vehicle|train|truck)\b/gi, " OBJ1 ").replace(/\b(?:the\s+)?(?:second|other)\s+(?:car|vehicle|train|truck)\b|\banother\s+(?:car|vehicle|train|truck)\b/gi, " OBJ2 ");
+  var body1 = body.split("\n").filter(function(l){ return !/^\s*\d{1,2}[.)]\s+/.test(l); }).join(" ");
+  var sents = body1.split(/[.?!;]\s+|,\s*(?:while|and)\s+(?=OBJ)/), u1 = null, u2 = null, a1 = null, a2 = null, d = null, used = 0, start2 = 0, bad = false, braked = false, other = /OBJ2/.test(body1), away = null;
+  sents.forEach(function(s){
+    var who = /OBJ2/.test(s) && !/OBJ1/.test(s) ? 2 : 1, m, rx;
+    s = s.replace(new RegExp("reaction time\\s*(?:of\\s*|is\\s*|=\\s*)?" + KN + "\\s*s(?![\\w/])|" + KN + "\\s*s(?:econds?)?\\s+reaction time", "i"), function(){ used++; return " REACT "; });
+    s = s.replace(new RegExp("\\bg\\s*(?:=|is)\\s*" + KN + "(?:\\s*m/s\\^2)?"), " ");
+    if((m = new RegExp(KN + "\\s*m(?![\\w/])\\s*(?:ahead|in front|away|apart|further|down the road)|(?:gap|distance) of " + KN + "\\s*m(?![\\w/])", "i").exec(s))){ if(d !== null) bad = true; d = parseFloat(m[1] || m[2]); used++; s = s.replace(m[0], " "); }
+    var isBrake = /brak|decelerat/i.test(s);
+    rx = new RegExp(KN + "\\s*m/s\\^2", "g");
+    while((m = rx.exec(s))){ var a = parseFloat(m[1]); used++; if(who === 1 && isBrake){ if(a1 !== null) bad = true; a1 = -Math.abs(a); braked = true; } else if(who === 2){ if(a2 !== null) bad = true; a2 = isBrake ? -Math.abs(a) : a; if(/same (?:moment|instant|time)/i.test(s) && braked) start2 = tr; } else bad = true; }
+    s = s.replace(rx, " ");
+    rx = new RegExp(KN + "\\s*(m/s|km/h)(?![\\^²\\d])", "g");
+    while((m = rx.exec(s))){ var v = parseFloat(m[1]) * (m[2] === "km/h" ? 1 / 3.6 : 1); used++; if(who === 1){ if(u1 !== null) bad = true; u1 = v; } else { if(u2 !== null) bad = true; u2 = v; } }
+    s = s.replace(rx, " ");
+    if(who === 2 && /stationary|at rest|from rest|parked|stopped/i.test(s) && u2 === null) u2 = 0;
+    if(who === 2 && /towards|opposite direction|head[- ]on|approaching/i.test(s)) away = false;
+    if(/\d/.test(s.replace(/OBJ\d/g, ""))) bad = true; /* a number I did not understand */
+  });
+  if(bad || u1 === null || a1 === null || !(u1 > 0) || !(a1 < 0) || !(tr >= 0)) return null;
+  if(other && (u2 === null || d === null)) return null;
+  if(!other && /another|second|oncoming/.test(low)) return null;
+  var sgn = away === false ? -1 : 1, ts = tr + u1 / -a1, think = u1 * tr, brake = u1 * u1 / (-2 * a1), tot = think + brake;
+  var L = [{k:"head", t:"Reaction time, then braking"}, {k:"step", t:"Phase 1 (reaction, constant speed): distance = u·t = " + kF(u1) + " × " + kF(tr) + " = " + kF(think) + " m"},
+    {k:"step", t:"Phase 2 (braking at " + kF(-a1) + " m/s^2): distance = u²/(2a) = " + kF(brake) + " m, lasting " + kF(u1 / -a1) + " s"},
+    {k:"ans", t:"Thinking distance = " + kF(think) + " m"}, {k:"ans", t:"Braking distance = " + kF(brake) + " m"}, {k:"ans", t:"Total stopping distance = " + kF(tot) + " m, stopping at t = " + kF(ts) + " s"}];
+  if(d === null) return {lines:L};
+  u2 = u2 || 0; a2 = a2 || 0;
+  function x1(t){ if(t <= tr) return u1 * t; var k = Math.min(t, ts) - tr; return think + u1 * k + 0.5 * a1 * k * k; }
+  function x2(t){ if(t <= start2) return u2 * t; var k = t - start2; if(a2 < 0) k = Math.min(k, u2 / -a2); return u2 * (start2 + k) + 0.5 * a2 * k * k; }
+  function gap(t){ return d + sgn * x2(t) - x1(t); }
+  var N = 20000, end = Math.max(ts, start2) * 1.0, i, tc = null, min = gap(0), tmin = 0, prev = 0;
+  if(sgn > 0 && a2 < 0) end = Math.max(end, start2 + u2 / -a2);
+  for(i = 1; i <= N; i++){ var tt = end * i / N, gg = gap(tt); if(gg < min){ min = gg; tmin = tt; } if(gg <= 0){ var lo = prev, hi = tt, j; for(j = 0; j < 60; j++){ var md = (lo + hi) / 2; if(gap(md) <= 0) hi = md; else lo = md; } tc = hi; break; } prev = tt; }
+  if(other) L.push({k:"step", t:"The other vehicle: starts " + kF(d) + " m ahead, u = " + kF(u2) + " m/s, a = " + kF(a2) + " m/s^2" + (start2 ? ", from t = " + kF(start2) + " s (when braking begins)" : "") + ", " + (sgn > 0 ? "moving in the same direction" : "coming towards the first")});
+  if(tc !== null) L.push({k:"ans", t:"They collide at t = " + kF(tc) + " s, " + kF(x1(tc)) + " m from where the first vehicle started. The first vehicle is then doing " + kF(tc <= tr ? u1 : u1 + a1 * (tc - tr)) + " m/s"});
+  else {
+    L.push({k:"ans", t:(other ? "No collision while the first vehicle is moving" : "It stops in time") + ": smallest gap = " + kF(min) + " m at t = " + kF(tmin) + " s"});
+    L.push({k:"ans", t:"Gap when the first vehicle stops = " + kF(gap(ts)) + " m"});
+  }
+  L.push({k:"note", t:"Assumes straight-line motion" + (other && sgn > 0 ? " with the other vehicle ahead and facing the same way" : "") + (sgn < 0 ? ". After the first vehicle stops, anything still moving towards it is not followed." : ".")});
+  return {lines:L};
 }
 
 function scSci5(text){
