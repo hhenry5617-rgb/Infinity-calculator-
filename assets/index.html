@@ -3504,7 +3504,7 @@ function scNormEq(text){
       c = s.charAt(q);
       if(c === "(" || c === "[") dp++; else if(c === ")" || c === "]") dp--;
       if(dp === 0){
-        if(c === "," || c === ";" || (c === "." && /\s|$/.test(s.charAt(q + 1) || " ") && cur.replace(/\s/g, "") !== "")){ parts.push(cur); cur = ""; continue; }
+        if(c === "," || c === ";" || (c === "." && /^\s$/.test(s.charAt(q + 1) || " ") && cur.replace(/\s/g, "") !== "")){ parts.push(cur); cur = ""; continue; }
         m = /^\s(?:and|where|when|given|then|if|with|so|such that)\s/i.exec(s.substring(q, q + 12));
         if(m){ parts.push(cur); cur = ""; q += m[0].length - 2; continue; }
       }
@@ -5831,6 +5831,8 @@ function scAnswerCore(R, c, text){
   var lines = [], i, k;
   if(c.gs <= 0 && c.unused > 0 && !c.hasExt) return null;
   if(R.gi.G === "" && !R.gi.sym && c.unused > 0) return null;
+  if(/G\s*\*?\s*c|Gc/.test(c.f.eq) && !/orbit|satellite|planet|moon|gravit|earth|sun\b|star\b|mass of/i.test(text)) return null; /* gravitation needs a gravitation word */
+  if(/mu\s*\*\s*g/.test(c.f.eq) && !/friction|skid|brak|coefficient|slid|stop|rough|μ/i.test(text)) return null;
   var f = c.f, goalSym = c.goal, grole = SC_R[f.vars[goalSym]], env = {}, readParts = [], oldP = PREC, convLines = [], notes = [];
   var pool = c.poolF, sym, def;
   for(sym in c.as.map){
@@ -10381,7 +10383,7 @@ var TBL_ANGLE = null;
 function tblRange(s, re){ var m; while((m = re.exec(s))){ if(m[1] && m[0].charAt(0) === m[1] && /[=+\-*\/^(]\s*$/.test(s.slice(0, m.index))){ re.lastIndex = m.index + 1; continue; } return m; } return null; }
 function scTable(text){
   var raw = String(text);
-  if(raw.length > 900 || !/\b(?:table|tabulate)\b/i.test(raw) || /periodic|truth|times\s+table|multiplication\s+table|table\s+salt/i.test(raw)) return null;
+  if(raw.length > 900 || !/\btabulate\b|^\s*table\b|\btable\s+(?:of(?!\s+height)|for)\b|\b(?:construct|make|draw|create|prepare|complete|generate|give|show)\b[^.]{0,30}\btable\b|\bvalues?\s+table\b/i.test(raw) || /periodic|truth|times\s+table|multiplication\s+table|table\s+salt/i.test(raw)) return null;
   var s = sciNorm(raw).replace(/≤|⩽/g, "<=").replace(/\b(?:please|copy and complete|complete|construct|prepare|make|create|draw|generate|show|give)(?:\s+me)?\b/gi, " ")
     .replace(/\b(?:a|the)?\s*\b(?:table(?:\s+of\s+values)?|tabulate)\b\s*(?:of|for(?=\s+[A-Za-z]\s*(?:=(?!\s*-?\d)|\()))?/gi, " ");
   var angle = TBL_ANGLE || ANGLE; if(/\bdegrees?\b|°/.test(s)) angle = "DEG"; else if(/\bradians?\b/.test(s)) angle = "RAD";
@@ -10954,6 +10956,7 @@ function ntCallForm(text){
   return "integrate(" + parts[0] + ")" + (v && v !== "x" ? " for " + v : "") + " from " + bound(a) + " to " + bound(b);
 }
 function solvePipeline(text){
+  var rawText = String(text);
   text = String(text).replace(/(\d)ℯ/g, "$1*e").replace(/ℯ/g, "e");
   text = ntCallForm(text);
   var r = null, o;
@@ -10961,7 +10964,11 @@ function solvePipeline(text){
   try{ r = scAstro(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = scTable(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = (tbSplitQuestions(text) && !ecOneProblem(text)) ? null : scElectro(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
-  try{ r = tbSplitQuestions(text) ? null : scSchool(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
+  try{ r = scChemMulti(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
+  var multiNum = null; try{ multiNum = tbSplitQuestions(text); }catch(e){}
+  try{ r = multiNum ? null : scSchool(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
+  if(!multiNum && cmComplex(text)) return cmUnsupported("it combines several substances or stages that I cannot solve together.");
+  if(!multiNum && scMultiBody(text)) return scUnsupportedWords("it has more than one moving body or stage (for example a reaction time followed by braking).");
   try{ r = scScience(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines, consts:r.consts};
   try{ r = scHP(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   var multiQ = null; try{ multiQ = tbSplitQuestions(text); }catch(e){ multiQ = null; }
@@ -10986,7 +10993,8 @@ function solvePipeline(text){
   var h2 = null; try{ h2 = scNat(text) || scExact(text); }catch(he2){ h2 = {lines:[{k:"head", t:"Solver"}, {k:"err", t:"Internal error: " + (he2 && he2.message ? he2.message : he2) + ". Nothing was computed."}]}; }
   if(ok(h2)) return {lines:h2.lines};
   var gr = null; try{ gr = scGraphT(text, 12) || scGraph(text, 12); }catch(ge){ gr = [{k:"err", t:ge && ge.message ? ge.message : "Graph error"}]; } if(gr) return {lines:gr.lines || gr, plot:gr.plot || null};
-  var sc = null; if(!/^\s*[A-Za-z_][\w₀-₉]*\s*(?:=|≔)/m.test(text)){ try{ sc = scAnswer(text); }catch(se){ sc = null; } }
+  if(scListedParts(rawText) && scIsProse(rawText)) return scUniformParts(rawText) || scUnsupportedWords("it asks several linked questions and I have no solver for this whole setup.");
+  var sc = null; if(!/^\s*[A-Za-z_][\w₀-₉]*\s*(?:=|≔)/m.test(text)){ try{ sc = scAnswer(scDecor(text)); }catch(se){ sc = null; } }
   if(ok(sc)) return {lines:sc.lines, ans:sc.value};
   var pfl = null; try{ pfl = scProseFail(text); }catch(pfe){ pfl = null; } if(pfl) return {lines:pfl};
   return null;
@@ -12508,6 +12516,150 @@ function s5Balance(lhs, rhs){ /* integer nullspace by rational elimination */
   var f = free[0], x = new Array(n).fill(0), num = new Array(n).fill(0), den = new Array(n).fill(1); /* x_f = 1 */ x[f] = 1; var L = 1; for(i = 0; i < piv.length; i++){ var row = M[i], pc = piv[i]; /* row[pc]*x_pc + row[f]*x_f = 0 */ num[pc] = -row[f]; den[pc] = row[pc]; if(den[pc] < 0){ den[pc] = -den[pc]; num[pc] = -num[pc]; } var g2 = gcd(num[pc], den[pc]) || 1; num[pc] /= g2; den[pc] /= g2; L = L * den[pc] / gcd(L, den[pc]); } num[f] = 1; den[f] = 1; var co = num.map(function(v, k){ return v * (L / den[k]); }); var gg2 = co.reduce(function(a, b){ return gcd(a, b); }, 0); co = co.map(function(v){ return v / gg2; }); if(co.some(function(v){ return v <= 0; })) return {rank:n - 1, free:1, neg:true}; return {co:co, sp:sp};
 }
 function s5Inv(a, m){ var t = 0, nt = 1, r = m, nr = a % m, q, tmp; while(nr !== 0){ q = Math.floor(r / nr); tmp = t - q * nt; t = nt; nt = tmp; tmp = r - q * nr; r = nr; nr = tmp; } if(r > 1) return null; return t < 0 ? t + m : t; }
+/* ===== multi-step chemistry: these run BEFORE any single-species mole conversion ===== */
+var CM_METAL = {Li:["lithium",6.94,1], Na:["sodium",22.990,1], K:["potassium",39.098,1], Mg:["magnesium",24.305,2], Ca:["calcium",40.078,2], Al:["aluminium",26.982,3], Zn:["zinc",65.38,2], Fe:["iron",55.845,2], Ni:["nickel",58.693,2], Sn:["tin",118.71,2]};
+var CM_ATM = {atm:1, mmhg:1 / 760, torr:1 / 760, kpa:1 / 101.325, pa:1 / 101325, bar:1 / 1.01325};
+var CM_R = 0.082057366;
+function cmNorm(text){ return String(text).replace(/[−–]/g, "-").replace(/₀/g, "0").replace(/₁/g, "1").replace(/₂/g, "2").replace(/₃/g, "3").replace(/₄/g, "4").replace(/(\d),(?=\d{3}\b)/g, "$1"); }
+function cmF(x){ return String(+x.toPrecision(5)); }
+function cmAll(re, t){ var out = [], m; while((m = re.exec(t))) out.push(m); return out; }
+function cmGivenM(t){ var M = {}; cmAll(/\b([A-Z][A-Za-z0-9()]*)\s*(?:=|is|\()\s*(\d+(?:\.\d+)?)\s*g\s*(?:\/\s*mol|mol\s*\^?-1)/g, t).forEach(function(m){ M[m[1]] = parseFloat(m[2]); });
+  cmAll(/\b([A-Z][A-Za-z0-9()]*)\s*\(\s*molar mass\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)\s*g/g, t).forEach(function(m){ M[m[1]] = parseFloat(m[2]); }); return M; }
+function cmNoM(t){ return t.replace(/\d+(?:\.\d+)?\s*g\s*(?:\/\s*mol(?:e)?|mol\s*\^?-1)/g, " "); }
+function cmUnsupported(why){ return {lines:[{k:"head", t:"Multi-step chemistry problem"}, {k:"err", t:"Unsupported multi-step problem: " + why}, {k:"note", t:"This needs more than a single-species mass ↔ mole conversion, so I have not converted one of its numbers and presented that as the answer. Ask one step at a time, or type the equations with symbols."}]}; }
+function cmMixture(t){
+  if(!/\b(?:mixture|alloy|sample)\b/i.test(t) || !/\bHCl\b|hydrochloric|H2SO4|sul(?:ph|f)uric|\bacid\b/i.test(t) || !/\bH2\b|hydrogen/i.test(t)) return null;
+  var found = [], k; for(k in CM_METAL){ var nm = CM_METAL[k][0]; if(new RegExp("\\b" + nm + (nm === "aluminium" ? "|\\baluminum" : "") + "\\b", "i").test(t) || new RegExp("(?:\\bof|\\band|,|contain(?:s|ing))\\s+" + k + "\\b(?![A-Z0-9a-z])").test(t)) found.push(k); }
+  if(found.length !== 2 || !/excess/i.test(t)) return null;
+  var tm = cmNoM(t), ms = cmAll(/(\d+(?:\.\d+)?)\s*(mg|g|kg)\b(?!\s*\/)/g, tm); if(ms.length !== 1) return null;
+  var mass = parseFloat(ms[0][1]) * {mg:0.001, g:1, kg:1000}[ms[0][2]], given = cmGivenM(t), L = [{k:"head", t:"Metal mixture + excess acid — two equations, two unknowns"}];
+  function S(x){ L.push({k:"step", t:x}); } function A(x){ L.push({k:"ans", t:x}); } function N(x){ L.push({k:"note", t:x}); }
+  var a = found[0], b = found[1], Ma = given[a] || CM_METAL[a][1], Mb = given[b] || CM_METAL[b][1], za = CM_METAL[a][2], zb = CM_METAL[b][2], n = null, m;
+  if((m = /(\d+(?:\.\d+)?)\s*mol(?:es)?\s+(?:of\s+)?(?:H2|hydrogen)/i.exec(tm))) n = parseFloat(m[1]);
+  else {
+    var vm = /(\d+(?:\.\d+)?)\s*(L|litres?|liters?|dm\^?3|dm³|mL|cm\^?3|cm³)(?![A-Za-z])/i.exec(tm); if(!vm) return null;
+    var V = parseFloat(vm[1]) * (/^(?:m|cm)/i.test(vm[2]) ? 0.001 : 1);
+    if(/\bs\.?t\.?p\b/i.test(t)){ n = V / 22.414; S("At s.t.p.: n(H2) = " + cmF(V) + " L / 22.414 L/mol = " + cmF(n) + " mol"); }
+    else {
+      var tc = /(\d+(?:\.\d+)?)\s*(°\s*C|K\b)/.exec(tm), vp = /vapou?r\s+pressure[^0-9]*(?:\d+(?:\.\d+)?\s*°\s*C[^0-9]*)?(\d+(?:\.\d+)?)\s*(mmHg|torr|kPa|atm)/i.exec(tm);
+      var rest = vp ? tm.slice(0, vp.index) + " " + tm.slice(vp.index + vp[0].length) : tm, pm = /(\d+(?:\.\d+)?)\s*(mmHg|torr|kPa|atm|bar)\b/i.exec(rest); if(!tc || !pm) return null;
+      var T = parseFloat(tc[1]) + (tc[2] === "K" ? 0 : 273.15), Pt = parseFloat(pm[1]) * CM_ATM[pm[2].toLowerCase()], Pv = 0;
+      if(/over water|wet\b/i.test(t)){
+        if(vp) Pv = parseFloat(vp[1]) * CM_ATM[vp[2].toLowerCase()];
+        else { var c = T - 273.15; if(c < 0 || c > 100) return null; Pv = 0.61121 * Math.exp((18.678 - c / 234.5) * (c / (257.14 + c))) / 101.325; N("The water vapour pressure was not given, so I used the standard reference value for " + cmF(c) + " °C: " + cmF(Pv * 760) + " mmHg."); }
+        S("Gas over water: P(H2) = P(total) − P(water) = " + cmF(Pt * 760) + " − " + cmF(Pv * 760) + " = " + cmF((Pt - Pv) * 760) + " mmHg");
+      }
+      n = (Pt - Pv) * V / (CM_R * T); S("n(H2) = PV/RT = " + cmF(Pt - Pv) + " atm × " + cmF(V) + " L / (0.082057 × " + cmF(T) + " K) = " + cmF(n) + " mol");
+    }
+  }
+  var ca = za / 2 / Ma, cb = zb / 2 / Mb; if(Math.abs(ca - cb) < 1e-12) return cmUnsupported("both metals give the same amount of H2 per gram, so the masses cannot be separated.");
+  var x = (n - mass * cb) / (ca - cb), y = mass - x;
+  S("Let x = mass of " + a + ", y = mass of " + b + ":   x + y = " + cmF(mass) + " g");
+  S("H2 balance:   (x/" + Ma + ")·" + (za / 2) + " + (y/" + Mb + ")·" + (zb / 2) + " = " + cmF(n));
+  if(x < -1e-6 || y < -1e-6){ L.push({k:"err", t:"These data are inconsistent: " + cmF(mass) + " g of " + a + " and " + b + " cannot release " + cmF(n) + " mol of H2 (the solution would need a negative mass)."}); return {lines:L}; }
+  A("n(H2) = " + cmF(n) + " mol");
+  A("mass of " + a + " = " + cmF(x) + " g   (" + cmF(100 * x / mass) + " %)");
+  A("mass of " + b + " = " + cmF(y) + " g   (" + cmF(100 * y / mass) + " %)");
+  A(a + ": " + cmF(x / Ma) + " mol = " + (x / Ma * 6.02214076e23).toExponential(4) + " atoms;   " + b + ": " + cmF(y / Mb) + " mol = " + (y / Mb * 6.02214076e23).toExponential(4) + " atoms");
+  N("Assumes ideal-gas behaviour and complete reaction" + (found.indexOf("Fe") >= 0 ? "; iron dissolves as Fe²⁺" : "") + ".");
+  return {lines:L};
+}
+function cmVent(t){
+  if(!/\b(?:vent\w*|escap\w*|leak\w*|bled|released)\b/i.test(t) || !/\b(?:rigid|cylinder|container|vessel|tank|flask)\b/i.test(t)) return null;
+  var tm = cmNoM(t), P = "(\\d+(?:\\.\\d+)?)\\s*(atm|mmHg|torr|kPa|bar)\\b";
+  var gs = cmAll(new RegExp("\\b(N2|O2|H2|He|Ne|Ar|CO2|CH4|CO|Cl2|NH3)\\b\\s*(?:gas\\s*)?(?:\\(|at|=|with a (?:partial )?pressure of|has a (?:partial )?pressure of)\\s*(?:a (?:partial )?pressure of\\s*)?" + P, "g"), tm);
+  var vol = /(\d+(?:\.\d+)?)\s*(?:L|litres?|liters?|dm\^?3|dm³)(?![A-Za-z])/.exec(tm), temps = cmAll(/(\d+(?:\.\d+)?)\s*(°\s*C|K\b)/g, tm);
+  var fin = new RegExp("(?:vent\\w*|escap\\w*|leak\\w*|bled|released)[^\\d]*?(?:to|until|reaches|is)\\s*(?:[A-Za-z ]*?)" + P, "i").exec(tm) || new RegExp("(?:final|total) pressure[^\\d]*?(?:is|of|=|to)\\s*" + P, "i").exec(tm);
+  if(!gs.length || !vol || temps.length !== 2 || !fin) return null;
+  var V = parseFloat(vol[1]), T1 = parseFloat(temps[0][1]) + (temps[0][2] === "K" ? 0 : 273.15), T2 = parseFloat(temps[1][1]) + (temps[1][2] === "K" ? 0 : 273.15);
+  var P2 = parseFloat(fin[1]) * CM_ATM[fin[2].toLowerCase()], given = cmGivenM(t), L = [{k:"head", t:"Rigid cylinder: heated, then vented"}];
+  function S(x){ L.push({k:"step", t:x}); } function A(x){ L.push({k:"ans", t:x}); }
+  var tot = 0, parts = gs.map(function(g){ var p = parseFloat(g[2]) * CM_ATM[g[3].toLowerCase()]; tot += p; return {f:g[1], p:p, M:given[g[1]] || Math.round(s5Formula(g[1]).mass * 1000) / 1000}; });
+  var n1 = tot * V / (CM_R * T1), Ph = tot * T2 / T1;
+  S("Initial partial pressures: " + parts.map(function(g){ return "P(" + g.f + ") = " + cmF(g.p) + " atm"; }).join(", ") + "   (total " + cmF(tot) + " atm)");
+  S("Initial moles: n = PV/RT = " + cmF(tot) + " × " + cmF(V) + " / (0.082057 × " + cmF(T1) + ") = " + cmF(n1) + " mol");
+  S("After heating at constant volume, before venting: P = " + cmF(tot) + " × " + cmF(T2) + "/" + cmF(T1) + " = " + cmF(Ph) + " atm");
+  if(P2 > Ph * (1 + 1e-9)){ L.push({k:"err", t:"The final pressure " + cmF(P2) + " atm is higher than the pressure after heating, so venting cannot produce it."}); return {lines:L}; }
+  var n2 = P2 * V / (CM_R * T2), out = n1 - n2, mass = 0;
+  S("Moles left at " + cmF(P2) + " atm and " + cmF(T2) + " K: " + cmF(n2) + " mol.  The gas is well mixed, so its composition does not change on venting.");
+  parts.forEach(function(g){ var y = g.p / tot; mass += out * y * g.M; A(g.f + " escaped: " + cmF(out * y) + " mol = " + cmF(out * y * g.M) + " g;   remaining: " + cmF(n2 * y) + " mol, partial pressure " + cmF(P2 * y) + " atm"); });
+  A("Total gas escaped = " + cmF(out) + " mol = " + cmF(mass) + " g");
+  L.push({k:"note", t:"Assumes ideal gases."});
+  return {lines:L};
+}
+function cmYield(t){
+  if(!/percent(?:age)?\s+yield|%\s*yield/i.test(t) || /theoretical|expected/i.test(t)) return null;
+  var tm = cmNoM(t).replace(/\([^()]*molar mass[^()]*\)/gi, " "), ms = cmAll(/(\d+(?:\.\d+)?)\s*(?:g|grams)\s+(?:of\s+)?(?:pure\s+)?([A-Z][A-Za-z0-9()]*)/g, tm);
+  if(ms.length !== 2) return /\d\s*g\b/.test(tm) ? cmUnsupported("a percentage yield needs the theoretical yield, or the masses written with their formulas (for example “25.0 g of CaCO3 gives 12.0 g of CaO”).") : null;
+  var fa, fb; try{ fa = s5Formula(ms[0][2]); fb = s5Formula(ms[1][2]); }catch(e){ return cmUnsupported("I could not read the formulas."); }
+  var el = Object.keys(fa.counts).filter(function(k){ return fb.counts[k] && k !== "O" && k !== "H"; }); if(el.length > 1) el = el.filter(function(k){ return k !== "C"; });
+  if(el.length !== 1) return cmUnsupported("this yield needs the balanced equation, which I cannot infer for " + ms[0][2] + " → " + ms[1][2] + ".");
+  var given = cmGivenM(t), Ma = given[ms[0][2]] || fa.mass, Mb = given[ms[1][2]] || fb.mass, m1 = parseFloat(ms[0][1]), m2 = parseFloat(ms[1][1]), e = el[0], th = m1 / Ma * fa.counts[e] / fb.counts[e] * Mb, pc = 100 * m2 / th;
+  var L = [{k:"head", t:"Percentage yield"}, {k:"step", t:"n(" + ms[0][2] + ") = " + m1 + "/" + cmF(Ma) + " = " + cmF(m1 / Ma) + " mol"}, {k:"step", t:"Every " + e + " atom is assumed to end up in " + ms[1][2] + " (ratio " + fb.counts[e] + " : " + fa.counts[e] + "), so theoretical mass = " + cmF(th) + " g"}, {k:"ans", t:"Percentage yield = " + m2 + "/" + cmF(th) + " × 100 = " + cmF(pc) + " %"}];
+  if(pc > 100.5) L.push({k:"note", t:"A yield above 100 % means the product is impure or wet, or the data are wrong."});
+  return {lines:L};
+}
+/* prompts that a one-substance conversion cannot answer */
+function cmComplex(text){
+  var t = cmNorm(text);
+  if(!/\b(?:mol|moles?|molar|gas|acid|HCl|NaOH|H2SO4|reagent|titrat\w*)\b|g\s*\/\s*mol/i.test(t)) return false;
+  return /\b(?:mixture|alloy)\b[\s\S]{0,400}(?:\bacid\b|HCl|H2SO4|react\w*|burn\w*|over water)|back[- ]?titrat|collected over water|\bvent(?:ed|ing)\b|limiting reagent/i.test(t);
+}
+function scChemMulti(text){ var t = cmNorm(text); return cmMixture(t) || cmVent(t) || cmYield(t); }
+/* ===== prose clean-up: headers, list numbers and parenthetical remarks are not algebra ===== */
+function scDecor(text){
+  var lines = String(text).split("\n"), nums = [], i;
+  for(i = 0; i < lines.length; i++){ var m = /^\s*(\d{1,2})[.)](?:\s+(?=\D)|\s*$)/.exec(lines[i]); if(m) nums.push(+m[1]); }
+  var listed = nums.length >= 2 && nums[1] === nums[0] + 1 || /^\s*(?:questions?|tasks?|required)\s*:/im.test(text);
+  return lines.map(function(l){
+    if(/^\s*(?:questions?|tasks?|parts?|required|data|given)\s*:\s*$/i.test(l) || /^[^=0-9]*&[^=0-9]*:\s*$/.test(l)) return "";
+    if(listed) l = l.replace(/^\s*\d{1,2}[.)](?:\s+(?=\D)|\s*$)/, "");
+    var cut = l.replace(/\(([^()=]*)\)/g, function(all, inner){ return (inner.match(/\b[A-Za-z]{3,}\b/g) || []).length >= 3 ? "" : all; });
+    return cut !== l && /^\s*[A-Za-z]{4,}\s*[.:]?\s*$/.test(cut) ? "" : cut;
+  }).filter(function(l, k){ return l.trim() !== "" || k > 0; }).join("\n").replace(/^\n+|\n+$/g, "");
+}
+function scListedParts(text){ var m = String(text).match(/^\s*\d{1,2}[.)]\s+(?=\D)/gm); return !!m && m.length >= 2; }
+/* numbered parts that share one constant-acceleration setup are answered one by one, only if every part can be */
+function scUniformParts(text){
+  var lines = String(text).split("\n"), intro = [], parts = [], i, m;
+  for(i = 0; i < lines.length; i++){ m = /^\s*\d{1,2}[.)]\s+(.+)$/.exec(lines[i]); if(m) parts.push(m[1]); else if(!parts.length) intro.push(lines[i]); }
+  var setup = scDecor(intro.join(" "));
+  if(!/accelerat|decelerat|from rest/i.test(setup) || /thrown|project|dropped|falls?\b|rolls?|off\s+a|incline|then\b/i.test(setup)) return null;
+  var out = [];
+  for(i = 0; i < parts.length; i++){
+    var r = null; try{ r = scAnswer(setup + " " + parts[i]); }catch(e){}
+    if(!r || !r.lines.some(function(l){ return l.k === "head" && /^Kinematics/.test(l.t); })) return null;
+    out.push({k:"head", t:"Part " + (i + 1) + ":  " + parts[i]}); out = out.concat(r.lines);
+  }
+  return {lines:out};
+}
+function scIsProse(text){ var w = String(text).replace(/\b(?:sqrt|sinh?|cosh?|tanh?|asin|acos|atan|log|exp|abs|solve|find|integrate|derivative|limit|where|and|given)\b/gi, " ").match(/\b[A-Za-z]{3,}\b/g) || []; return w.length >= 6; }
+/* two or more moving bodies, or several phases of motion: one flat set of u, v, a, t, s would mix them up */
+function scMultiBody(text){
+  var t = String(text), obj = "(?:car|vehicle|train|ball|stone|runner|cyclist|particle|body|truck|object)";
+  if(!/accelerat|decelerat|brak|reaction time|from rest/i.test(t)) return false;
+  return new RegExp("\\b" + obj + "\\s*(?:1|A)\\b[\\s\\S]*\\b" + obj + "\\s*(?:2|B)\\b").test(t) || new RegExp("\\b(?:first|one)\\s+" + obj + "\\b[\\s\\S]*\\b(?:second|other|another)\\s+" + obj + "\\b", "i").test(t) || /reaction time/i.test(t);
+}
+function scUnsupportedWords(why){ return {lines:[{k:"head", t:"Word problem"}, {k:"err", t:"Unsupported multi-step word problem" + (why ? ": " + why : ".")}, {k:"note", t:"I have not mixed its numbers into one formula. Ask one step at a time (one object, one stage), or type the equations with symbols, for example  s = u*t + 0.5*a*t^2, u = 20, a = -4.5, t = 2, find s."}]}; }
+/* the general (text) solver used when no domain solver matched */
+function solveTail(text0, seed){
+  var text = scDecor(text0), prose = scIsProse(text0);
+  if(!text.trim()) return scUnsupportedWords("");
+  try{ text = solveNorm(wpPre(text)); }catch(ne){}
+  var ex = expandQuestions(scSplitAsk(scStripSolve(text))), res = solveText(ex.text, seed || {}, {phys:true}), pre = ex.notes || [];
+  if(prose){
+    var bad = res.lines.some(function(l){ return /Unknown symbol|in (?:[5-9]|\d\d) unknowns|^\s*=\s*-?\d/.test(String(l.t)); }) || pre.some(function(l){ return l.k === "err"; }) && !res.lines.some(function(l){ return l.k === "ans"; });
+    var solved = ex.goal && res.vars.hasOwnProperty(ex.goal);
+    var echo = solved && new RegExp("\\b" + ex.goal + "\\s*=\\s*-?[\\d.]+\\s*(?:$|\\n)").test(ex.text) && !res.lines.some(function(l){ return l.k === "ans"; });
+    if(echo) return scUnsupportedWords("the only value I found for the quantity asked is one you gave me.");
+    if(bad && !solved) return scUnsupportedWords("I could not turn this description into equations.");
+    if(!res.lines.length && !pre.length) return scUnsupportedWords("I could not turn this description into equations.");
+  }
+  res.goalInfo = ex.goal && res.vars.hasOwnProperty(ex.goal) ? {goal:ex.goal, label:ex.label, unit:ex.unit} : null;
+  res.pre = pre;
+  return res;
+}
+
 function scSci5(text){
   var src = String(text).replace(/[−–]/g, "-").replace(/(\d),(?=\d{3}\b)/g, "$1"), low = src.toLowerCase(), L = [], m, qs = null;
   function H(t){ L.push({k:"head", t:t}); } function A(t){ L.push({k:"ans", t:t}); } function S(t){ L.push({k:"step", t:t}); } function N(t){ L.push({k:"note", t:t}); } function E(t){ L.push({k:"err", t:t}); }
@@ -12551,9 +12703,10 @@ function scSci5(text){
   }
   /* moles / molar mass */
   var fm = /(?:molar mass|molecular (?:mass|weight)|formula (?:mass|weight)|molecular weight)\s*(?:of)?\s*([A-Z][A-Za-z0-9()]*)\b/.exec(src);
-  if(fm || /\bmoles?\b/i.test(src) && /\d\s*(?:g|kg|mg)\b/.test(src) || /how many (?:grams|g)\b/i.test(low) && /mol/.test(low)){
+  var one = cmNoM(src), pq = /(?:how many|number of)\s+(?:atoms|molecules|formula units)/i.test(src);
+  if((fm || /\bmoles?\b/i.test(src) && /\d\s*(?:g|kg|mg)\b/.test(one) || /how many (?:grams|g)\b/i.test(low) && /mol/.test(low) || pq && /\d\s*(?:g|kg|mg)\b/.test(one)) && !/\b(?:atm|mmHg|kPa|torr)\b|partial pressure|mixture|alloy|over water|excess|titrat|percent(?:age)? yield|limiting|vent(?:ed|ing)/i.test(src)){
     var name = null, fstr = fm ? fm[1] : null; if(!fstr){ var nm2 = /\b(?:of|in)\s+([A-Z][A-Za-z0-9()]*\d[A-Za-z0-9()]*|[A-Z][a-z]?)\b/.exec(src); if(nm2) fstr = nm2[1]; } if(!fstr || !/[A-Z]/.test(fstr)){ var k; for(k in S5NAMES) if(low.indexOf(k) >= 0){ fstr = S5NAMES[k]; name = k; } }
-    if(fstr){ try{ var ff = s5Formula(fstr); H("Molar mass" + (name ? " of " + name : "")); S("Formula " + fstr + ":  " + Object.keys(ff.counts).map(function(k){ return k + "×" + ff.counts[k] + " (" + S5EL[k] + ")"; }).join(" + ")); A("M(" + fstr + ") = " + F(Math.round(ff.mass * 1000) / 1000) + " g/mol"); var gm = /(\d+(?:\.\d+)?)\s*(kg|mg|g)\b/i.exec(src), mm = /(\d+(?:\.\d+)?)\s*mol\b/i.exec(src); if(gm){ var gg = parseFloat(gm[1]) * {kg:1000, g:1, mg:1e-3}[gm[2].toLowerCase()]; A(F(gg) + " g = " + F(gg / ff.mass) + " mol  =  " + F(gg / ff.mass * 6.02214076e23) + " molecules"); } else if(mm) A(mm[1] + " mol = " + F(parseFloat(mm[1]) * ff.mass) + " g"); N("Standard atomic weights (4–5 significant figures)."); return done(); }catch(e){ if(fm){ H("Molar mass"); E("Could not read the formula " + fstr + " (" + e.message + "). Use element symbols with capitals, e.g. Ca(OH)2."); return done(); } } }
+    if(fstr){ try{ var ff = s5Formula(fstr); H("Molar mass" + (name ? " of " + name : "")); S("Formula " + fstr + ":  " + Object.keys(ff.counts).map(function(k){ return k + "×" + ff.counts[k] + " (" + S5EL[k] + ")"; }).join(" + ")); A("M(" + fstr + ") = " + F(Math.round(ff.mass * 1000) / 1000) + " g/mol"); var gm = /(\d+(?:\.\d+)?)\s*(kg|mg|g)\b(?!\s*\/)/i.exec(one), ek = Object.keys(ff.counts), kind = ek.length === 1 && ff.counts[ek[0]] === 1 ? "atoms" : /^(?:Li|Na|K|Mg|Ca|Al|Zn|Fe|Cu|Ag|Ba|Pb|Ni|Sn|Mn|Cr)$/.test(ek[0]) ? "formula units" : "molecules", mm = /(\d+(?:\.\d+)?)\s*mol\b/i.exec(src); if(gm){ var gg = parseFloat(gm[1]) * {kg:1000, g:1, mg:1e-3}[gm[2].toLowerCase()]; A(F(gg) + " g = " + F(gg / ff.mass) + " mol  =  " + F(gg / ff.mass * 6.02214076e23) + " " + kind); } else if(mm) A(mm[1] + " mol = " + F(parseFloat(mm[1]) * ff.mass) + " g"); N("Standard atomic weights (4–5 significant figures)."); return done(); }catch(e){ if(fm){ H("Molar mass"); E("Could not read the formula " + fstr + " (" + e.message + "). Use element symbols with capitals, e.g. Ca(OH)2."); return done(); } } }
   }
   /* balancing */
   if((m = /balance[^:]*:\s*(.+?)\s*(?:->|→|=>|=)\s*(.+)$/i.exec(src) || /^\s*balance\s+(.+?)\s*(?:->|→|=>)\s*(.+)$/i.exec(src))){
@@ -13833,13 +13986,12 @@ function wordsExtra(a){
       S.solveOut = {lines:precNote(r.lines), plots:r.plots || null, plot:r.plot || null, ans:r.ans}; show(); fin();
     }
     function tail(text0){
-      var text = text0; try{ text0 = wpPre(text0); text = solveNorm(text0); }catch(ne){ text = text0; }
       var seed = {}, k; if(S.ctx.vars) for(k in S.ctx.vars) if(S.ctx.vars.hasOwnProperty(k)) seed[k] = S.ctx.vars[k];
       try{
-        var ex = expandQuestions(scSplitAsk(scStripSolve(text))), res = solveText(ex.text, seed, {phys:true}), pre = ex.notes || [];
-        if(ex.goal && res.vars.hasOwnProperty(ex.goal)){
-          var gv = res.vars[ex.goal], gs = isDec(gv) ? fmtD(roundSig(gv, 6), "AUTO") : fmtD(gv, "AUTO");
-          res.lines.push({k:"ans", t:"Answer: " + ex.label + " ≈ " + gs + " " + ex.unit});
+        var res = solveTail(text0, seed), pre = res.pre || [], g = res.goalInfo;
+        if(g){
+          var gv = res.vars[g.goal], gs = isDec(gv) ? fmtD(roundSig(gv, 6), "AUTO") : fmtD(gv, "AUTO");
+          res.lines.push({k:"ans", t:"Answer: " + g.label + " ≈ " + gs + " " + g.unit});
         }
         res.lines = pre.concat(res.lines);
         if(res && res.lines) res.lines = precNote(res.lines);

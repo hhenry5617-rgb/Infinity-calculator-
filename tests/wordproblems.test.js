@@ -1,0 +1,50 @@
+// Regression tests for word-problem routing. Run: node tests/wordproblems.test.js
+const fs = require('fs'), path = require('path');
+const html = fs.readFileSync(path.join(__dirname, '..', 'assets', 'index.html'), 'utf8');
+(0, eval)(html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1]);
+
+// each case: the question, then text the answer must contain ("!text" = must not contain)
+const CASES = [
+ ["A 5.00 g mixture of Fe and Al is treated with excess HCl. The hydrogen gas is collected over water at 25.0 °C and occupies 4.62 L at a total pressure of 755.0 mmHg. The vapour pressure of water at 25.0 °C is 23.8 mmHg. Molar mass of Fe = 55.845 g/mol and Al = 26.982 g/mol.\nQuestions:\n1. Calculate the moles of H2 produced.\n2. Find the mass of Fe and Al in the mixture.",
+  "731.2 mmHg", "0.18168 mol", "mass of Al = 2.4452 g", "mass of Fe = 2.5548 g", "atoms", "!molecules"],
+ ["A mixture of Fe and Al (total mass 5.00 g) reacts with excess HCl. Wet H2 is collected over water (755.0 mmHg, 25.0 °C, 4.62 L).",
+  "standard reference value", "mass of Al = 2.445"],
+ ["A rigid 12.0 L cylinder contains N2 at 2.40 atm and O2 at 456 mmHg at 27.0 °C. The cylinder is heated to 127.0 °C and gas is vented until the total pressure is 2.50 atm. Molar mass of N2 = 28.014 g/mol and O2 = 31.998 g/mol. Calculate the mass of gas that escaped.",
+  "0.54801 mol", "15.789 g", "!28.014 g = 1 mol"],
+ ["Calcium carbonate (molar mass 100.09 g/mol) is heated. 25.0 g of CaCO3 gives 12.0 g of CaO (molar mass 56.08 g/mol). Calculate the percent yield.",
+  "85.666 %", "!208"],
+ ["A mixture of NaCl and KCl is dissolved and treated with excess AgNO3 acid solution, then back-titrated. Molar mass of NaCl = 58.44 g/mol. Find the composition.",
+  "Unsupported", "!molecules"],
+ ["How many atoms are in 5 g of Fe?", "atoms", "!molecules", "!weight force"],
+ ["Convert 28.014 g of N2 to moles", "1 mol", "molecules"],
+ ["A car accelerates uniformly from rest at 2.50 m/s^2 for 4.50 s. Find the distance covered.", "25.3125"],
+ ["Car 1 is travelling at 20 m/s. The driver sees a stationary Car 2 that is 150 m ahead. After a reaction time of 0.8 s, Car 1 brakes with an acceleration of -4.5 m/s^2. At the same moment Car 2 accelerates from rest at 2.0 m/s^2. Determine whether they collide.",
+  "Unsupported multi-step", "!distance ≈ 150", "!s = 150"],
+ ["A car starts from rest with an acceleration of 2 m/s^2 for 5 s.\n1. Find the final velocity\n2. Find the distance travelled", "v = 10 m/s", "s = 25 m"],
+ ["A ball rolls off a table of height 1.25 m with a horizontal speed of 4.50 m/s. Take g = 9.81 m/s^2.\nQuestions:\n1. How long does the ball take to reach the floor?\n2. How far from the table does it land?",
+  "Unsupported multi-step", "!Table of values", "!friction", "!Unknown symbol"],
+ ["Water flows from a large tank through a small orifice of diameter 0.0800 m located 35.0 m below the free surface. The coefficient of discharge is 0.62.\nHead loss & actual velocity:\n1. Theoretical velocity\n2. Actual velocity\n3. Head loss",
+  "Unsupported multi-step", "!friction", "!Unknown symbol", "!unknowns"],
+ ["Head loss & actual velocity:\nThe tank is large and open to the atmosphere. Water leaves through the orifice as a jet.\n1. \n2. \n3. ",
+  "Unsupported multi-step", "!Unknown symbol", "!unknowns"],
+ ["needed (not required for horizontal motion)\nv = 4.50\nt = 0.5", "v = 4.5", "!needed", "!unknowns"],
+ ["Take g = 9.81 m/s^2, the length is 0.160 m and h = 35.0 m, find t", "g (g) = 9.81 m/s", "!= 81 ", "!= 160 "]
+];
+
+// the same order the app uses: domain solvers first, then the text solver
+function run(q){
+  const r = solvePipeline(q) || (t => ({lines: (t.pre || []).concat(t.lines)}))(solveTail(q, {}));
+  return r.lines.map(l => String(l.t)).join('\n');
+}
+let pass = 0;
+CASES.forEach(([q, ...want], i) => {
+  const out = run(q);
+  const bad = want.filter(w => w[0] === '!' ? out.includes(w.slice(1)) : !out.includes(w));
+  if(!bad.length) pass++; else console.log('FAIL case ' + (i + 1) + ': ' + JSON.stringify(bad) + '\n' + out.slice(0, 500));
+});
+// measurements must not be cut at the decimal point
+const split = scNormEq("Take g = 9.81 m/s^2, the length is 0.160 m and the width is 4.50 m, find t").text;
+const splitOk = ['9.81', '0.160', '4.50'].every(n => split.includes(n));
+if(!splitOk) console.log('FAIL decimal split: ' + split);
+console.log((pass + (splitOk ? 1 : 0)) + ' of ' + (CASES.length + 1) + ' word-problem tests passed');
+process.exit(pass === CASES.length && splitOk ? 0 : 1);
