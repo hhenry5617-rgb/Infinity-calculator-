@@ -10979,7 +10979,7 @@ function solvePipeline(text){
   try{ r = scTable(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = (tbSplitQuestions(text) && !ecOneProblem(text)) ? null : scElectro(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = scChemMulti(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
-  try{ r = scHorizontal(text) || scOrifice(text) || scPipe(text) || scBraking(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
+  try{ r = scHorizontal(text) || scOrifice(text) || scReservoir(text) || scPipe(text) || scChase(text) || scBraking(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   var multiNum = null; try{ multiNum = tbSplitQuestions(text); }catch(e){}
   try{ r = multiNum ? null : scSchool(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   if(!multiNum && cmComplex(text)) return cmUnsupported("it combines several substances or stages that I cannot solve together.");
@@ -12617,19 +12617,28 @@ function cmMixture(t){
   return {lines:L};
 }
 function cmVent(t){
-  if(!/\b(?:vent\w*|escap\w*|leak\w*|bled|released)\b/i.test(t) || !/\b(?:rigid|cylinder|container|vessel|tank|flask)\b/i.test(t)) return null;
+  if(!/\b(?:vent\w*|escap\w*|leak\w*|bled|releas\w*)\b/i.test(t) || !/\b(?:rigid|cylinder|container|vessel|tank|flask)\b/i.test(t)) return null;
   var tm = cmNoM(t), P = "(\\d+(?:\\.\\d+)?)\\s*(atm|mmHg|torr|kPa|bar)\\b";
-  var gs = cmAll(new RegExp("\\b(N2|O2|H2|He|Ne|Ar|CO2|CH4|CO|Cl2|NH3)\\b\\s*(?:gas\\s*)?(?:\\(|at|=|with a (?:partial )?pressure of|has a (?:partial )?pressure of)\\s*(?:a (?:partial )?pressure of\\s*)?" + P, "g"), tm);
-  var vol = /(\d+(?:\.\d+)?)\s*(?:L|litres?|liters?|dm\^?3|dm³)(?![A-Za-z])/.exec(tm), temps = cmAll(/(\d+(?:\.\d+)?)\s*(°\s*C|K\b)/g, tm);
-  var fin = new RegExp("(?:vent\\w*|escap\\w*|leak\\w*|bled|released)[^\\d]*?(?:to|until|reaches|is)\\s*(?:[A-Za-z ]*?)" + P, "i").exec(tm) || new RegExp("(?:final|total) pressure[^\\d]*?(?:is|of|=|to)\\s*" + P, "i").exec(tm);
-  if(!gs.length || !vol || temps.length !== 2 || !fin) return null;
-  var V = parseFloat(vol[1]), T1 = parseFloat(temps[0][1]) + (temps[0][2] === "K" ? 0 : 273.15), T2 = parseFloat(temps[1][1]) + (temps[1][2] === "K" ? 0 : 273.15);
+  var F = "(N2|O2|H2|He|Ne|Ar|CO2|CH4|CO|Cl2|NH3)", gs = cmAll(new RegExp("\\b" + F + "\\b\\)?\\s*(?:gas\\s*)?(?:\\(|at|=|with a (?:partial )?pressure of|has a (?:partial )?pressure of)\\s*(?:a (?:partial )?pressure of\\s*)?" + P, "g"), tm)
+    .concat(cmAll(new RegExp("partial pressure of (?:the )?(?:[a-z]+ )?\\(?" + F + "\\)?\\s*(?:is|=)\\s*" + P, "g"), tm));
+  var seen = {}, clash = false; gs = gs.filter(function(g){ var p = parseFloat(g[2]) * CM_ATM[g[3].toLowerCase()]; if(seen[g[1]] === undefined){ seen[g[1]] = p; return true; } if(Math.abs(seen[g[1]] - p) > 1e-9) clash = true; return false; });
+  var vol = /(\d+(?:\.\d+)?)\s*(?:L|litres?|liters?|dm\^?3|dm³)(?![A-Za-z*·\/])/.exec(tm), temps = [];
+  cmAll(/(\d+(?:\.\d+)?)\s*(°\s*C|K\b)/g, tm).forEach(function(x){ var k = parseFloat(x[1]) + (x[2] === "K" ? 0 : 273.15); if(!temps.some(function(q){ return Math.abs(q.k - k) < 1e-9; })) temps.push({k:k, v:x[1]}); });
+  var hot = /heated[^.\d]{0,30}?(\d+(?:\.\d+)?)\s*(?:°\s*C|K\b)/i.exec(tm); if(hot && temps.length === 2 && temps[0].v === hot[1]) temps.reverse();
+  var fin = new RegExp("(?:drops?|falls?|reduced|decreas\\w*|lowered) (?:back )?to\\s*" + P, "i").exec(tm) || new RegExp("(?:vent\\w*|escap\\w*|leak\\w*|bled|releas\\w*)[^\\d]*?(?:to|until|reaches|is)\\s*(?:[A-Za-z ]*?)" + P, "i").exec(tm) || new RegExp("(?:final|total) pressure[^\\d]*?(?:is|of|=|to)\\s*" + P, "i").exec(tm);
+  if(clash || !gs.length || !vol || temps.length !== 2 || !fin) return null;
+  var V = parseFloat(vol[1]), T1 = temps[0].k, T2 = temps[1].k;
   var P2 = parseFloat(fin[1]) * CM_ATM[fin[2].toLowerCase()], given = cmGivenM(t), L = [{k:"head", t:"Rigid cylinder: heated, then vented"}];
   function S(x){ L.push({k:"step", t:x}); } function A(x){ L.push({k:"ans", t:x}); }
   var tot = 0, parts = gs.map(function(g){ var p = parseFloat(g[2]) * CM_ATM[g[3].toLowerCase()]; tot += p; return {f:g[1], p:p, M:given[g[1]] || Math.round(s5Formula(g[1]).mass * 1000) / 1000}; });
   var n1 = tot * V / (CM_R * T1), Ph = tot * T2 / T1;
   S("Initial partial pressures: " + parts.map(function(g){ return "P(" + g.f + ") = " + cmF(g.p) + " atm"; }).join(", ") + "   (total " + cmF(tot) + " atm)");
   S("Initial moles: n = PV/RT = " + cmF(tot) + " × " + cmF(V) + " / (0.082057 × " + cmF(T1) + ") = " + cmF(n1) + " mol");
+  gs.forEach(function(g){ if(g[3].toLowerCase() !== "atm") A("P(" + g[1] + ") = " + g[2] + " " + g[3] + " = " + cmF(parseFloat(g[2]) * CM_ATM[g[3].toLowerCase()]) + " atm"); });
+  A("Total initial pressure = " + cmF(tot) + " atm");
+  var m0 = 0; parts.forEach(function(g){ var n = g.p * V / (CM_R * T1); m0 += n * g.M; A("Initial moles of " + g.f + " = " + cmF(n) + " mol (" + cmF(n * g.M) + " g)"); });
+  A("Initial moles in total = " + cmF(n1) + " mol;   initial mass of gas = " + cmF(m0) + " g");
+  A("Pressure after heating, if nothing escaped = " + cmF(Ph) + " atm");
   S("After heating at constant volume, before venting: P = " + cmF(tot) + " × " + cmF(T2) + "/" + cmF(T1) + " = " + cmF(Ph) + " atm");
   if(P2 > Ph * (1 + 1e-9)){ L.push({k:"err", t:"The final pressure " + cmF(P2) + " atm is higher than the pressure after heating, so venting cannot produce it."}); return {lines:L}; }
   var n2 = P2 * V / (CM_R * T2), out = n1 - n2, mass = 0;
@@ -12889,6 +12898,88 @@ function scPipe(text){
       S("Bernoulli: p₁/ρg + v₁²/2g + z₁ = p₂/ρg + v₂²/2g + z₂ + h_L,   z₂ − z₁ = " + dz + " m, flow from 1 to 2"); }
   }
   out.push({k:"note", t:"Assumes steady incompressible flow from section 1 to section 2" + (hasK ? "." : ", with no minor losses.")});
+  return {lines:out};
+}
+
+/* a second car that starts from rest behind one that reacts, brakes and stops */
+function kSetup(text){ var t = kText(text).replace(/^\s*\d{1,2}[.)]\s+(?=[A-Z])/, ""), m = /\n\s*(?:\d{1,2}[.)]\s*)?questions?\s*:/i.exec(t); return {all:t, setup:m ? t.slice(0, m.index) : t, ask:m ? t.slice(m.index) : ""}; }
+function scChase(text){
+  var P = kSetup(text), s = P.setup.replace(/\bg\s*(?:=|is)\s*\d+(?:\.\d+)?(?:\s*m\/s\^2)?/gi, " ");
+  if(!/behind/i.test(s) || !/reaction time/i.test(s) || !/from rest/i.test(s) || !/brak|decelerat/i.test(s) || /towards|opposite|second car (?:also )?brakes|friction|incline|slope/i.test(s)) return null;
+  var got = 0, bad = false;
+  function eat(re){ var m = new RegExp(re, "i").exec(s); if(!m) return null; s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); got++; return m; }
+  var N = "(\\d+(?:\\.\\d+)?)";
+  var mu = eat("(?:travell?ing|moving|driving|travels|moves)\\s+at\\s+" + N + "\\s*(km/h|m/s(?![\\^\\d]))"), mr = eat("reaction time\\s*(?:of|is|=)?\\s*" + N + "\\s*s(?![\\w/])"),
+      md = eat("(?:deceleration|braking)\\s*(?:of|is|=|at)?\\s*" + N + "\\s*m/s\\^2") || eat("(?:decelerates?|brakes?)\\s+at\\s+" + N + "\\s*m/s\\^2"),
+      mg = eat("from rest[^.\\d]{0,30}?" + N + "\\s*m\\s+(?:directly\\s+)?behind") || eat(N + "\\s*m\\s+(?:directly\\s+)?behind"),
+      ma = eat("accelerat\\w*[^.\\d]{0,60}?" + N + "\\s*m/s\\^2"), mf = eat("for\\s+" + N + "\\s*s(?![\\w/])");
+  if(!mu || !mr || !md || !mg || !ma || /\d/.test(s.replace(/\b[12](?:st|nd)\b/g, ""))) return null;
+  var u = parseFloat(mu[1]) * (mu[2].toLowerCase() === "km/h" ? 1 / 3.6 : 1), tr = parseFloat(mr[1]), a = parseFloat(md[1]), d = parseFloat(mg[1]), a2 = parseFloat(ma[1]), T = mf ? parseFloat(mf[1]) : null;
+  if(!(u > 0 && a > 0 && d > 0 && a2 > 0)) return null;
+  if(T !== null && !/cruis|constant (?:velocity|speed)/i.test(P.setup.slice(P.setup.search(/from rest/i)))) return null;
+  var tb = u / a, ts = tr + tb, r = u * tr, b = u * u / (2 * a), tot = r + b;
+  function x2(t){ var k = T === null ? t : Math.min(t, T); return 0.5 * a2 * k * k + (T === null ? 0 : a2 * T * Math.max(0, t - T)); }
+  function v2(t){ return a2 * (T === null ? t : Math.min(t, T)); }
+  function x1(t){ if(t <= tr) return u * t; var k = Math.min(t, ts) - tr; return r + u * k - 0.5 * a * k * k; }
+  function gap(t){ return d + x1(t) - x2(t); }
+  var hi = 1, i; while(gap(hi) > 0 && hi < 1e7) hi *= 2; var lo = 0, N2 = 4000, prev = 0, tm = null;
+  for(i = 1; i <= N2; i++){ var tt = hi * i / N2; if(gap(tt) <= 0){ lo = prev; var h = tt; for(var j = 0; j < 80; j++){ var mid = (lo + h) / 2; if(gap(mid) <= 0) h = mid; else lo = mid; } tm = h; break; } prev = tt; }
+  var L = [{k:"head", t:"Two cars: reaction and braking, then a car catching up from behind"}];
+  function S(x){ L.push({k:"step", t:x}); } function A(x){ L.push({k:"ans", t:x}); } function H(x){ L.push({k:"head", t:x}); }
+  H("First car");
+  if(mu[2].toLowerCase() === "km/h") A("u = " + mu[1] + " km/h = " + mu[1] + "/3.6 = " + kF(u) + " m/s");
+  A("Reaction distance = u·t = " + kF(r) + " m");
+  S("Braking: v² = u² − 2a·s  →  s = u²/(2a);   time = u/a = " + kF(tb) + " s");
+  A("Braking distance = " + kF(b) + " m"); A("Total stopping distance = " + kF(tot) + " m"); A("Time until it stops = " + kF(ts) + " s");
+  H("Second car");
+  var asks = [], rx = /\bat\s+t\s*=\s*(\d+(?:\.\d+)?)\s*s/gi, m; while((m = rx.exec(P.ask))) asks.push(parseFloat(m[1]));
+  if(!asks.length && T !== null) asks.push(T);
+  asks.forEach(function(q){ S("x = ½·a·t² while accelerating" + (T !== null && q > T ? ", then constant speed" : "")); A("At t = " + q + " s: distance travelled = " + kF(x2(q)) + " m, velocity = " + kF(v2(q)) + " m/s"); A("Position from the first car's starting point = " + kF(x2(q) - d) + " m" + (x2(q) - d < 0 ? " (still behind it)" : "")); });
+  if(tm === null){ A("The second car does not reach the first car."); return {lines:L}; }
+  if(tm >= ts){ S("The first car is at " + kF(tot) + " m once stopped; the gap to close is " + d + " + " + kF(tot) + " = " + kF(d + tot) + " m"); A("Yes. The second car reaches the stopped first car at t = " + String(+tm.toPrecision(4)) + " s after the hazard is seen"); }
+  else A("The second car reaches the first car at t = " + kF(tm) + " s, before the first car has stopped");
+  L.push({k:"note", t:"Treated as if the second car keeps to the same motion up to the meeting point (no braking or lane change)."});
+  return {lines:L};
+}
+/* open reservoir feeding a rising, narrowing pipe that discharges to the air */
+function scReservoir(text){
+  var t = kText(text).replace(/^\s*\d{1,2}[.)]\s+(?=[A-Z])/, "").replace(/m\s*\^?\s*3\s*\/\s*s|m³\s*\/\s*s/g, "m3ps"), N = "(\\d+(?:\\.\\d+)?)";
+  if(!/reservoir/i.test(t) || !/section\s*1/i.test(t) || !/section\s*2/i.test(t) || !/pipe/i.test(t) || /pump|turbine|venturi|minor loss|coefficient/i.test(t)) return null;
+  var low = t.toLowerCase();
+  if(!/discharg\w*[^.]{0,30}atmospher/.test(low)) return null;
+  var H = kRead(new RegExp(N + "\\s*m\\s+above\\s+(?:the\\s+)?(?:pipe\\s+)?(?:cent(?:er|re)\\s*line\\s+)?(?:(?:of\\s+the\\s+pipe\\s+)?at\\s+)?section\\s*1"), low);
+  var z = kRead(new RegExp("(?:rises?(?:\\s+by)?|elevation (?:gain|rise) of)\\s*" + N + "\\s*m(?![\\w/])"), low);
+  var D1 = kRead(new RegExp("section\\s*1,?\\s*the\\s+(?:pipe\\s+)?diameter\\s+is\\s+" + N + "\\s*m(?![\\w/])"), low);
+  var D2 = kRead(new RegExp("diameter\\s+of\\s+" + N + "\\s*m\\s+at\\s+section\\s*2"), low);
+  if(H === null || z === null || D1 === null || D2 === null || !(H > z)) return null;
+  var g = kG(t).v, f = kRead(new RegExp("friction factor\\s*(?:f\\s*)?(?:=|of|is)?\\s*" + N), low), L = kRead(new RegExp("length\\s*(?:l\\s*)?(?:=|of|is)?\\s*" + N + "\\s*m(?![\\w/])"), low);
+  var Da = kRead(new RegExp("d_?avg\\s*(?:=|is)\\s*" + N + "\\s*m(?![\\w/])"), low), rho = kRead(new RegExp("density\\s*(?:=|of|is)?\\s*" + N + "\\s*kg"), low) || 1000;
+  var Qa = kRead(new RegExp("flow rate\\s*(?:q\\s*)?(?:is|=|of)\\s*" + N + "\\s*m3ps"), low);
+  var head = H - z, v = Math.sqrt(2 * g * head), A2 = Math.PI * D2 * D2 / 4, A1 = Math.PI * D1 * D1 / 4, Q = A2 * v;
+  var out = [{k:"head", t:"Reservoir and pipe: Bernoulli, then Darcy–Weisbach"}];
+  function S(x){ out.push({k:"step", t:x}); } function A(x){ out.push({k:"ans", t:x}); } function miss(x){ out.push({k:"note", t:"Not computed: " + x}); }
+  S("Section 2 is " + z + " m above section 1, so the head driving the exit is " + H + " − " + z + " = " + kF(head) + " m.   g = " + g + " m/s^2, ρ = " + rho + " kg/m³");
+  S("Frictionless: v₂ = √(2·g·" + kF(head) + ")");
+  A("1. Ideal exit velocity v₂ = " + kF(v) + " m/s");
+  A("2. Flow rate Q = (π·" + D2 + "²/4)·v₂ = " + kF(Q) + " m³/s = " + kF(Q * 1000) + " L/s");
+  if(f !== null && L !== null){
+    var D = Da !== null ? Da : null;
+    if(D === null) miss("the head loss. The diameter to use for friction is not given.");
+    else {
+      var k = f * L / D, first = k * v * v / (2 * g), vc = Math.sqrt(2 * g * head / (1 + k)), hc = k * vc * vc / (2 * g);
+      A("3. First estimate (using the ideal v₂): h_f = " + f + " × (" + L + "/" + D + ") × v₂²/2g = " + kF(first) + " m");
+      if(first > head) S("That is more than the " + kF(head) + " m of head available, so it cannot be the real loss: the velocity must be solved together with the loss.");
+      S("Energy: " + kF(head) + " = (v²/2g)·(1 + f·L/D) = (v²/2g)·" + kF(1 + k));
+      A("Corrected discharge velocity v = " + kF(vc) + " m/s");
+      A("Head loss at that velocity h_f = " + kF(hc) + " m;   corrected Q = " + kF(A2 * vc) + " m³/s");
+    }
+  }
+  if(Qa !== null){
+    var v1 = Qa / A1, p1 = rho * g * H - rho * v1 * v1 / 2;
+    S("Reservoir surface to section 1, no losses: p₁(gauge) = ρ·g·H − ½·ρ·v₁²,   v₁ = Q/A₁ = " + kF(v1) + " m/s");
+    A("4. Gauge pressure at section 1 = " + kF(p1 / 1000) + " kPa");
+    if(f !== null && L !== null && Da !== null) out.push({k:"note", t:"The " + Qa + " m³/s in part 4 is taken as the question states it; it differs from the part 3 result."});
+  }
   return {lines:out};
 }
 
