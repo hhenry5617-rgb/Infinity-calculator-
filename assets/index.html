@@ -10193,37 +10193,56 @@ function ecCell(text){
 }
 
 /* ---------- Faraday calculations ---------- */
+/* remove half-equations and chemical species, so that the 4 in "4H+" or "4e-" is never read as a time, current or mass */
+function ecNoChem(t){
+  var SP = "(?:\\d+\\s*)?(?:e\\s*\\^?\\s*\\d?-|(?:[A-Z][a-z]?\\d*|\\((?:[A-Z][a-z]?\\d*)+\\)\\d*)+(?:\\^?\\d?[+\\-](?![\\w]))?)(?:\\s*\\((?:s|l|g|aq)\\))?";
+  var side = SP + "(?:\\s*\\+\\s*" + SP + ")*";
+  return t.replace(new RegExp(side + "\\s*(?:<=>|<->|->|=>|→|⇌|⟶)\\s*" + side, "g"), " ; ")
+          .replace(/(?:\d+\s*)?(?:\be\s*\^\s*\d?-|\b[A-Z][a-z]?\d*(?:\^\d?[+\-]|\d?[+\-](?![\w])))(?:\s*\((?:s|l|g|aq)\))?/g, " ");
+}
+/* true when the whole text is one electrolysis problem with parts (a), (b), (c): it must not be cut into separate questions */
+function ecOneProblem(text){
+  var t = ecNorm(text);
+  return /electroly|deposit/i.test(t) && (ecNoChem(t).match(/\d\s*(?:mA|A|amps?|amperes?)\b/g) || []).length === 1;
+}
 function ecFaraday(text){
   var t = ecNorm(text).replace(/(\d),(?=\d{3}\b)/g, "$1"), low = t.toLowerCase();
   if(!/electroly|deposit|liberat|plat|faraday|anode|cathode|coulomb|voltameter|gas produced|gas evolved/.test(low)) return null;
-  var F = 96500, Fg = false, Vm = 22.4, Ar = null, ArSym = null, m;
+  var F = 96500, Fg = false, Vm = 22.4, Ar = null, ArSym = null, m, eff = 1, effTxt = null;
+  if((m = /(?:current\s+)?efficiency[^0-9%.;]{0,40}?(\d+(?:\.\d+)?)\s*%/i.exec(t) || /(\d+(?:\.\d+)?)\s*%\s*(?:current\s+)?efficien/i.exec(t))){ if(+m[1] > 0 && +m[1] <= 100){ eff = +m[1] / 100; effTxt = m[1]; t = t.replace(m[0], " "); } }
+  /* "Molar mass of Cu: 63.546 g/mol" is data, not a request to find it */
+  t = t.replace(/(?:molar|relative\s+atomic|atomic)\s+(?:mass|weight)\s*(?:of\s+)?([A-Za-z]+)?\s*(?:\([A-Za-z]+\))?\s*(?:is|=|:)?\s*(\d+(?:\.\d+)?)\s*(?:g\s*(?:\/\s*mol|mol\^?-1)?)?/i, function(w, who, v){
+    var k = who ? (EC_M[who] ? who : ecSym(who.toLowerCase())) : null; if(who && !k && !/^(?:is|the|metal)$/i.test(who)) return w; Ar = parseFloat(v); if(k) ArSym = k; return " "; });
   t = t.replace(/(?:\b1\s*)?(?:\bF\b|\bfaraday\b)\s*(?:constant\s*)?=\s*(\d{5}(?:\.\d+)?)\s*(?:C\b|c\b|coulombs?)?(?:\s*(?:\/\s*mol|mol-1))?/i, function(w, v){ F = parseFloat(v); Fg = true; return " "; });
   t = t.replace(/(?:molar\s+volume[^=]{0,50}=\s*)?(2[24](?:\.\d+)?)\s*dm\^?3(?:\s*(?:\/\s*mol|mol-1))?\)?/i, function(w, v){ Vm = parseFloat(v); return " "; });
   t = t.replace(/\b(H|Na|K|Ca|Mg|Al|Zn|Fe|Ni|Sn|Pb|Cu|Ag|Au|Cr)\s*=\s*(\d+(?:\.\d+)?)/g, function(w, s, v){ Ar = parseFloat(v); ArSym = s; return " "; });
   var I = null, secs = 0, haveT = false, Q = null, mass = null, tparts = [];
-  if((m = /(\d*\.?\d+)\s*(mA|A\b|amps?\b|amperes?\b)/.exec(t))) I = parseFloat(m[1]) * (m[2] === "mA" ? 0.001 : 1);
-  var tre = /(\d*\.?\d+)\s*(hours?|hrs?|h\b|minutes?|mins?|seconds?|secs?|s\b)(?![\w.]*p\b)/gi; while((m = tre.exec(t))){ if(/^s$/i.test(m[2]) && /t\.?$/.test(t.slice(0, m.index))) continue; var u = m[2].toLowerCase().charAt(0); secs += parseFloat(m[1]) * (u === "h" ? 3600 : (u === "m" ? 60 : 1)); tparts.push(m[1] + " " + m[2]); haveT = true; }
+  var tt0 = ecNoChem(t);
+  if((m = /(\d*\.?\d+)\s*(mA|A\b|amps?\b|amperes?\b)/.exec(tt0))) I = parseFloat(m[1]) * (m[2] === "mA" ? 0.001 : 1);
+  /* a lone "H" is hydrogen, not hours, so the one-letter units must be lower case */
+  var tre = /(\d*\.?\d+)\s*([Hh]ours?|HOURS?|[Hh]rs?|HRS?|[Mm]inutes?|[Mm]ins?|MINS?|[Ss]econds?|[Ss]ecs?|h|s)(?![\w^+(])/g; while((m = tre.exec(tt0))){ if(/^s$/.test(m[2]) && /t\.?$/.test(tt0.slice(0, m.index))) continue; var u = m[2].toLowerCase().charAt(0); secs += parseFloat(m[1]) * (u === "h" ? 3600 : (u === "m" ? 60 : 1)); tparts.push(m[1] + " " + m[2]); haveT = true; }
   if((m = /(\d*\.?\d+)\s*(?:C\b|coulombs?)/.exec(t))) Q = parseFloat(m[1]);
   if((m = /(\d*\.?\d+)\s*(mg|kg|g\b|grams?)(?!\s*\/)/.exec(t))) mass = parseFloat(m[1]) * (m[2] === "mg" ? 0.001 : (m[2] === "kg" ? 1000 : 1));
   if(Q === null && I === null && mass === null) return null;
   /* which substance? */
-  var sym = ArSym, k; if(!sym){ var bm = /\b(gold|silver|copper|zinc|nickel|aluminium|aluminum|chromium|lead|iron|tin|magnesium|calcium|sodium|potassium)\b/.exec(low); if(bm) sym = ecSym(bm[1]); }
+  var low0 = low; var sym = ArSym, k; if(!sym){ var bm = /\b(gold|silver|copper|zinc|nickel|aluminium|aluminum|chromium|lead|iron|tin|magnesium|calcium|sodium|potassium)\b/.exec(low); if(bm) sym = ecSym(bm[1]); }
   if(!sym && (bm = /\b(Cu|Ag|Au|Zn|Ni|Al|Cr|Pb|Fe|Mg)\s*[23]?\+/.exec(t))) sym = bm[1];
-  var gas = null;
-  if(/\b(?:volume|gas)\b/.test(low)){
+  var metalMass = /\bwhat\s+(?:is\s+the\s+)?mass\b|\bmass\s+of\s+[a-z]+\s+(?:metal\s+)?(?:that\s+is\s+|is\s+)?(?:deposited|liberated|produced|formed|plated)|(?:find|calculate|determine)\s+(?:the\s+)?mass\b|how much\s+(?!time|current|charge)[a-z]+\s+is\s+(?:deposited|liberated|produced)|\bmass\s+deposited\b/.test(low) && !/(?:find|calculate|determine|what is)[^.?;]{0,30}(?:relative atomic|atomic (?:mass|weight)|molar mass)/.test(low);
+  var gas = null, wantGas = /(?:volume|moles?|amount)\s+of\s+(?:the\s+)?(?:oxygen|chlorine|hydrogen|gas|o2|cl2|h2)\b|volume[^.?;]{0,40}(?:gas|anode|cathode)|gas\s+(?:produced|evolved|liberated)|(?:oxygen|chlorine|hydrogen)\s+(?:gas\s+)?(?:produced|evolved|liberated)/.test(low);
+  if(wantGas || (/\b(?:volume|gas)\b/.test(low) && !metalMass)){
     var acidOrWater = /h2so4|sul(?:ph|f)uric|acidified water|electrolysis of water|sodium hydroxide|naoh/.test(low);
     if(/oxygen/.test(low) || (/anode/.test(low) && (acidOrWater || /cuso4|copper[^.]*sul/.test(low)))) gas = ["O₂", 4, "oxygen"];
     else if(/chlorine/.test(low) || (/anode/.test(low) && /brine|chloride|nacl/.test(low))) gas = ["Cl₂", 2, "chlorine"];
     else if(/hydrogen(?!\s*ion)/.test(low) && !/anode/.test(low) || (/cathode/.test(low) && acidOrWater)) gas = ["H₂", 2, "hydrogen"];
-    if(gas) sym = null;
   }
+  var gasOnly = !!gas && !metalMass; if(gasOnly) sym = null;
   var z = null, zNote = "";
   if((bm = /\b(mono|uni|di|bi|tri|tetra)valent/.exec(low))) z = {mono:1, uni:1, di:2, bi:2, tri:3, tetra:4}[bm[1]];
   if(z === null && sym && (bm = new RegExp("\\b" + EC_M[sym][0] + "\\s*\\(\\s*(i{1,3}|iv)\\s*\\)").exec(low))) z = {i:1, ii:2, iii:3, iv:4}[bm[1]];
   if(z === null && sym && (bm = new RegExp("\\b" + sym + "\\s*\\^?\\s*([123]?)\\+").exec(t))) z = parseInt(bm[1] || "1", 10);
   if(z === null && sym){ z = EC_M[sym][2]; zNote = "The question does not state the charge on the " + EC_M[sym][0] + " ion, so I used the usual " + ecIon(sym) + " (n = " + z + ")."; }
-  if(gas) z = gas[1];
-  var wantAr = /relative\s+atomic\s+mass|atomic\s+(?:mass|weight)|molar\s+mass/.test(low) && Ar === null;
+  if(gasOnly) z = gas[1];
+  var wantAr = /relative\s+atomic\s+mass|atomic\s+(?:mass|weight)|molar\s+mass/.test(low) && Ar === null && !metalMass;
   var wantT = /(?:find|calculate|determine|what is)\s+(?:the\s+)?time|time\s+(?:taken|required|needed)|how\s+long/.test(low), wantI = /(?:find|calculate|determine|what)\s+(?:is\s+)?(?:the\s+)?(?:strength of the\s+)?current|what current/.test(low);
   var L = [{k:"head", t:"Electrolysis calculation (Faraday's laws)"}];
   L.push({k:"step", t:"F = " + F + " C/mol" + (Fg ? " (given)" : " (standard value)")});
@@ -10231,12 +10250,25 @@ function ecFaraday(text){
   if(t_ !== null) L.push({k:"step", t:"t = " + tparts.join(" + ") + " = " + ecF(secs) + " s"});
   if(Q === null && I !== null && t_ !== null){ Q = I * t_; L.push({k:"step", t:"Q = I × t = " + I + " × " + ecF(t_) + " = " + ecF(Q) + " C"}); }
   if(zNote) L.push({k:"note", t:zNote});
+  var Qd = Q;
+  if(effTxt !== null && Q !== null){ Qd = Q * eff; L.push({k:"step", t:"Current efficiency " + effTxt + "%: charge that actually deposits metal = " + ecF(Q) + " × " + eff + " = " + ecF(Qd) + " C"}); }
+  /* parts of the question that this solver does not work out are named, never silently skipped */
+  function rest(){
+    var miss = [];
+    if(/(?:final|remaining|new)\s+(?:\[|concentration)|concentration\s+of[^.?;]{0,40}(?:after|remain|end)|final\s+molarity/.test(low0)) miss.push("the final ion concentration");
+    if(/nernst/.test(low0)) miss.push("the Nernst equation cell potential");
+    else if(/(?:find|calculate|determine|what is)[^.?;]{0,40}(?:cell potential|cell voltage|e\.?m\.?f|e\s*cell|decomposition voltage)/.test(low0)) miss.push("the cell potential");
+    if(/(?:find|calculate|determine|what is)[^.?;]{0,30}(?:energy|power)/.test(low0)) miss.push("the electrical energy");
+    if(/(?:find|calculate|determine|what is)[^.?;]{0,30}thickness/.test(low0)) miss.push("the thickness of the deposit");
+    if(/(?:find|calculate|determine|what is)[^.?;]{0,30}\bph\b/.test(low0)) miss.push("the pH");
+    if(miss.length) L.push({k:"err", t:"Not computed: " + miss.join("; ") + ". The results above cover only the Faraday's-law part of the question."});
+  }
   if(wantAr){
-    if(mass === null || Q === null || !z) return {lines:L.concat([{k:"err", t:"Missing information: to find the relative atomic mass I need the mass deposited, the current and time (or charge), and the charge on the ion (e.g. “divalent”). Nothing was assumed."}])};
-    var ne = Q / F, nm = ne / z, A = mass / nm;
-    L.push({k:"step", t:"Moles of electrons = Q / F = " + ecF(Q) + " / " + F + " = " + ecF(ne) + " mol"}); L.push({k:"step", t:"Charge on the ion n = " + z + ", so moles of metal = " + ecF(ne) + " / " + z + " = " + ecF(nm) + " mol"});
+    if(mass === null || Qd === null || !z) return {lines:L.concat([{k:"err", t:"Missing information: to find the relative atomic mass I need the mass deposited, the current and time (or charge), and the charge on the ion (e.g. “divalent”). Nothing was assumed."}])};
+    var ne = Qd / F, nm = ne / z, A = mass / nm;
+    L.push({k:"step", t:"Moles of electrons = Q / F = " + ecF(Qd) + " / " + F + " = " + ecF(ne) + " mol"}); L.push({k:"step", t:"Charge on the ion n = " + z + ", so moles of metal = " + ecF(ne) + " / " + z + " = " + ecF(nm) + " mol"});
     L.push({k:"step", t:"Relative atomic mass = mass / moles = " + mass + " / " + ecF(nm)}); L.push({k:"ans", t:"Relative atomic mass of the metal = " + A.toFixed(1)});
-    return {lines:L};
+    rest(); return {lines:L};
   }
   if(gas){
     if(Q === null) return null;
@@ -10244,24 +10276,26 @@ function ecFaraday(text){
     L.push({k:"step", t:"Gas at this electrode: " + gas[2] + ".  " + (gas[0] === "O₂" ? "4OH⁻ → 2H₂O + O₂ + 4e⁻" : (gas[0] === "Cl₂" ? "2Cl⁻ → Cl₂ + 2e⁻" : "2H⁺ + 2e⁻ → H₂")) + ", so " + gas[1] + " mol of electrons give 1 mol of gas."});
     L.push({k:"step", t:"Moles of " + gas[0] + " = Q / (" + gas[1] + "F) = " + ecF(Q) + " / (" + gas[1] + " × " + F + ") = " + ecF(ng) + " mol"});
     L.push({k:"ans", t:"Volume of " + gas[0] + " at s.t.p. = " + ecF(ng) + " × " + Vm + " = " + ecF(ng * Vm) + " dm³ (" + ecF(ng * Vm * 1000) + " cm³)"});
-    return {lines:L};
+    if(effTxt !== null) L.push({k:"note", t:"The gas volume uses the full charge: the stated current efficiency was applied only to metal deposition."});
+    if(gasOnly){ rest(); return {lines:L}; }
   }
   if(!sym && Ar === null) return null;
   if(sym && Ar === null){ Ar = EC_M[sym][1]; L.push({k:"note", t:"Relative atomic mass of " + EC_M[sym][0] + " not given, so I used " + Ar + "."}); }
   if(!z) return null;
   var name = sym ? EC_M[sym][0] : "the metal", did = false;
   L.push({k:"step", t:"m = (M × I × t) / (n × F),   M = " + Ar + " g/mol,  n = " + z});
-  if(Q !== null && !wantI){ var mm = Ar * Q / (z * F); L.push({k:"step", t:"Moles of " + name + " = " + ecF(Q) + " / (" + z + " × " + F + ") = " + ecF(Q / (z * F)) + " mol"}); L.push({k:"ans", t:"Mass of " + name + " deposited = " + ecF(mm) + " g"}); did = true;
-    if(zNote && sym === "Au") L.push({k:"note", t:"If your teacher intends Au⁺ (n = 1), the mass would be " + ecF(Ar * Q / F) + " g."}); }
-  if(mass !== null && (wantT || Q === null) && I !== null){ var tt = mass * z * F / (Ar * I); L.push({k:"step", t:"Time for " + mass + " g at " + I + " A:  t = m × n × F / (M × I) = " + mass + " × " + z + " × " + F + " / (" + Ar + " × " + I + ")"}); L.push({k:"ans", t:"Time = " + ecF(tt) + " s = " + ecF(tt / 60) + " minutes"});
+  if(Qd !== null && !wantI){ var mm = Ar * Qd / (z * F); L.push({k:"step", t:"Moles of " + name + " = " + ecF(Qd) + " / (" + z + " × " + F + ") = " + ecF(Qd / (z * F)) + " mol"}); L.push({k:"ans", t:"Mass of " + name + " deposited = " + ecF(mm) + " g"}); did = true;
+    if(zNote && sym === "Au") L.push({k:"note", t:"If your teacher intends Au⁺ (n = 1), the mass would be " + ecF(Ar * Qd / F) + " g."}); }
+  if(mass !== null && (wantT || Q === null) && I !== null){ var tt = mass * z * F / (Ar * I * eff); L.push({k:"step", t:"Time for " + mass + " g at " + I + " A:  t = m × n × F / (M × I) = " + mass + " × " + z + " × " + F + " / (" + Ar + " × " + I + (effTxt !== null ? " × " + eff : "") + ")"}); L.push({k:"ans", t:"Time = " + ecF(tt) + " s = " + ecF(tt / 60) + " minutes"});
     if(zNote && sym === "Au") L.push({k:"note", t:"With Au⁺ (n = 1) the time would be " + ecF(tt / 3) + " s."}); did = true; }
-  if(mass !== null && wantI && t_){ var Ic = mass * z * F / (Ar * t_); L.push({k:"ans", t:"Current = m × n × F / (M × t) = " + ecF(Ic) + " A"}); did = true; }
-  if(!did) return null;
+  if(mass !== null && wantI && t_){ var Ic = mass * z * F / (Ar * t_ * eff); L.push({k:"ans", t:"Current = m × n × F / (M × t" + (effTxt !== null ? " × efficiency" : "") + ") = " + ecF(Ic) + " A"}); did = true; }
+  if(!did && !gas) return null;
+  rest();
   return {lines:L};
 }
 
 function scElectro(text){
-  var raw = String(text); if(raw.length > 1500) return null;
+  var raw = String(text); if(raw.length > 2500) return null;
   if(/^\s*(?:electro\s*-?\s*chemistry|electrolysis)\s*(?:topics|help|notes)?\s*$/i.test(raw)) return {lines:[{k:"head", t:"Electrochemistry (works offline)"}, {k:"step", t:"Type or copy any of these, or your own numbers:"}].concat(["A current of 0.45 A passed for 25 minutes deposits 0.222 g of a divalent metal. Calculate its relative atomic mass.", "Calculate the mass of gold deposited by 5 A in 2 hours 15 minutes (Au = 197).", "Volume of gas at the anode when 1.25 A passes through dilute H2SO4 for 40 minutes", "Electrochemical cell with zinc and nickel"].concat(EC_NOTES.map(function(n){ return n[0]; })).map(function(x){ return {k:"step", t:"•  " + x}; }))};
   var t = ecNorm(raw), calc = null, notes = [], i;
   try{ calc = ecFaraday(raw); }catch(e){ calc = null; }
@@ -10866,7 +10900,7 @@ function solvePipeline(text){
   function ok(x){ return x && x.lines; }
   try{ r = scAstro(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = scTable(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
-  try{ r = tbSplitQuestions(text) ? null : scElectro(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
+  try{ r = (tbSplitQuestions(text) && !ecOneProblem(text)) ? null : scElectro(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = tbSplitQuestions(text) ? null : scSchool(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = scScience(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines, consts:r.consts};
   try{ r = scHP(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
