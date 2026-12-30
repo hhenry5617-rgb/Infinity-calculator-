@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test
-        run: node tests/integrals.test.js 2>&1 | tee build.log; test "${PIPESTATUS[0]}" -eq 0
+        run: for t in tests/*.test.js; do node "$t" || exit 1; done 2>&1 | tee build.log; test "${PIPESTATUS[0]}" -eq 0
       - name: Build
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
