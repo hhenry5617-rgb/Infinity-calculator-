@@ -12739,16 +12739,18 @@ function scChemMulti(text){ var t = cmNorm(text); return cmMixture(t) || cmVent(
 var RS_BASE = {SO2:["Na2SO3", "K2SO3"], SO3:["Na2SO4", "K2SO4"], CO2:["Na2CO3", "K2CO3"]};
 var RS_OXIDE = {ZnO:"Zn", CuO:"Cu", MgO:"Mg", CaO:"Ca", FeO:"Fe", NiO:"Ni", PbO:"Pb"};
 function rsNorm(text){ return cmNorm(text).replace(/₅/g, "5").replace(/₆/g, "6").replace(/₇/g, "7").replace(/₈/g, "8").replace(/→|⟶|=>/g, "->"); }
+var RS_NAMES = [["zinc sul(?:f|ph)ide","ZnS"], ["lead(?:\\s*\\(II\\))? sul(?:f|ph)ide","PbS"], ["copper(?:\\s*\\(II\\))? sul(?:f|ph)ide","CuS"], ["calcium carbonate","CaCO3"], ["magnesium carbonate","MgCO3"], ["zinc carbonate","ZnCO3"], ["sul(?:f|ph)ur dioxide","SO2"], ["carbon dioxide","CO2"], ["zinc oxide","ZnO"], ["calcium oxide","CaO"], ["magnesium oxide","MgO"], ["sodium hydroxide","NaOH"], ["potassium hydroxide","KOH"], ["hydrochloric acid","HCl"], ["sul(?:f|ph)uric acid","H2SO4"]];
 function scRoast(text){
   var t = rsNorm(text);
+  RS_NAMES.forEach(function(p){ t = t.replace(new RegExp("\\b" + p[0] + "\\b", "gi"), p[1]); });
   if(!/->/.test(t) || !/roast|heated|burn|combust|decompos|calcin/i.test(t) || !/NaOH|KOH|HCl|H2SO4/.test(t)) return null;
   var eq = /((?:\d+\s*)?[A-Z][A-Za-z0-9]*(?:\((?:s|g|l|aq)\))?(?:\s*\+\s*(?:\d+\s*)?[A-Z][A-Za-z0-9]*(?:\((?:s|g|l|aq)\))?)*)\s*->\s*((?:\d+\s*)?[A-Z][A-Za-z0-9]*(?:\((?:s|g|l|aq)\))?(?:\s*\+\s*(?:\d+\s*)?[A-Z][A-Za-z0-9]*(?:\((?:s|g|l|aq)\))?)*)/.exec(t);
   if(!eq) return null;
   function side(s){ var o = {}; s.split("+").forEach(function(p){ var m = /^\s*(\d*)\s*([A-Z][A-Za-z0-9]*)/.exec(p); if(m) o[m[2]] = m[1] ? +m[1] : 1; }); return o; }
-  var L0 = side(eq[1]), R0 = side(eq[2]), sm = /(\d+(?:\.\d+)?)\s*g\s+(?:sample|portion|piece|mass)?\s*of\s+(?:an?\s+)?(impure\s+)?([A-Z][A-Za-z0-9]*)/.exec(t);
+  var L0 = side(eq[1]), R0 = side(eq[2]), sm = /(\d+(?:\.\d+)?)\s*g\s+(?:(?:sample|portion|piece|mass)\s+)?(?:of\s+)?(?:an?\s+)?(impure\s+)?([A-Z][A-Za-z0-9]*)/.exec(t);
   if(!sm || !L0[sm[3]]) return null;
   var main = sm[3], mass = parseFloat(sm[1]), pm = /(\d+(?:\.\d+)?)\s*%\s*(?:pure\b|purity|[A-Z][A-Za-z0-9]*\s+by\s+mass|by\s+mass)/.exec(t) || /purity\s*(?:of|is|=)\s*(\d+(?:\.\d+)?)\s*%/i.exec(t);
-  if(!pm && sm[2]) return null;
+  if(!pm && (sm[2] || /\bore\b|impure|impurit|gangue/i.test(t))) return null;
   var pur = pm ? parseFloat(pm[1]) / 100 : 1, given = cmGivenM(t);
   function M(f){ var inline = new RegExp("\\b" + f + "\\s*\\(\\s*M\\s*=\\s*(\\d+(?:\\.\\d+)?)").exec(t); if(inline) return parseFloat(inline[1]); return given[f] || s5Formula(f).mass; }
   var sols = [], m, V = "(\\d+(?:\\.\\d+)?)\\s*(mL|cm\\^?3|cm³|L|dm\\^?3|dm³)", C = "(\\d+(?:\\.\\d+)?)\\s*(?:M|mol\\s*\\/\\s*(?:L|dm\\^?3|dm³))", re = new RegExp(V + "\\s*(?:of\\s+)?(?:an?\\s+)?" + C + "\\s*(?:aqueous\\s+|dilute\\s+)?(NaOH|KOH|HCl|H2SO4)", "g");
@@ -12872,22 +12874,8 @@ function scVdw(text){
   }
   return {lines:L};
 }
-/* ===== pump in one pipe line between two reservoirs ===== */
-function scPumpHead(text){
-  var t = kText(text).replace(/₁/g, "1").replace(/₂/g, "2").replace(/³/g, "^3"), low = t.toLowerCase();
-  if(!/pump/.test(low) || !/head/.test(low) || !/reservoir|tank/.test(low)) return null;
-  if(/series pipes?|parallel|second pipe|two pipes|turbine|colebrook|moody/.test(low)) return null;
-  function all(re){ var o = [], m; while((m = re.exec(t))) o.push(m); return o; }
-  function one(re){ var m = re.exec(t); return m ? parseFloat(m[1]) : null; }
-  var Qm = /(\d+(?:\.\d+)?)\s*(m\^3\s*\/\s*s|L\s*\/\s*s)/.exec(t), Ds = all(/(?:\bD\s*=|diameter\s*(?:D\s*)?(?:=|of|is)?)\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)(?![\w\/])/g), Ls = all(/(?:\bL\s*=|length\s*(?:L\s*)?(?:=|of|is)?)\s*(\d+(?:\.\d+)?)\s*m(?![\w\/])/g);
-  var f = one(/(?:friction factor|\bf\b)[^0-9\n]{0,12}?(0\.\d+)/), z1 = one(/z_?1\s*=\s*(-?\d+(?:\.\d+)?)/), z2 = one(/z_?2\s*=\s*(-?\d+(?:\.\d+)?)/);
-  if(!Qm || Ds.length !== 1 || Ls.length !== 1 || f === null || z1 === null || z2 === null) return null;
-  var Q = parseFloat(Qm[1]) * (/^L/.test(Qm[2]) ? 0.001 : 1), D = parseFloat(Ds[0][1]) * {mm:0.001, cm:0.01, m:1}[Ds[0][2]], len = parseFloat(Ls[0][1]);
-  var rho = one(/(?:density|ρ|\brho)\s*(?:=|of|is)?\s*(\d+(?:\.\d+)?)\s*kg/), rhoNote = ""; if(rho === null){ rho = 1000; rhoNote = " (water, assumed)"; }
-  var G = kG(t), g = G.v, pr = all(/(\d+(?:\.\d+)?)\s*(kPa|MPa|Pa|bar)(?![A-Za-z])/g); if(pr.length > 1) return null;
-  var dP = pr.length ? parseFloat(pr[0][1]) * {Pa:1, kPa:1000, MPa:1e6, bar:1e5}[pr[0][2]] : 0;
-  if(pr.length && /absolute/.test(low)) return null;
-  if(pr.length && /lower (?:reservoir|tank)[^.\n]*?pressuri[sz]ed/.test(low)) dP = -dP;
+/* ===== pump between two reservoirs: one pipe, or labelled pipes in series ===== */
+function phLossK(t){
   var words = {one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8}, ks = [], m, re = /\bK(?:_?[A-Za-z]{1,6})?\s*=\s*(\d+(?:\.\d+)?)(\s*each)?/g, prev = 0;
   while((m = re.exec(t))){
     var lead = t.slice(prev, m.index).split(/[,;:\n]/).pop(), cnt = 1; prev = re.lastIndex;
@@ -12895,23 +12883,70 @@ function scPumpHead(text){
     if(c && (m[2] || /s\b/.test(lead))) cnt = words[c[1].toLowerCase()] || +c[1]; else if(m[2]) return null;
     ks.push({n:cnt, k:parseFloat(m[1])});
   }
-  if(!ks.length) return null;
-  var SK = ks.reduce(function(s, x){ return s + x.n * x.k; }, 0), A0 = Math.PI * D * D / 4, v = Q / A0, hv = v * v / (2 * g), hM = f * len / D * hv, hm = SK * hv, hL = hM + hm, hp = (z2 - z1) + dP / (rho * g) + hL, P = rho * g * Q * hp;
-  var L = [{k:"head", t:"Pipe line with a pump between two reservoirs"}];
+  var sum = /(?:(?:sum|total) of (?:the |all )?(?:minor[- ]loss )?coefficients?(?: of minor losses)?|total minor[- ]loss coefficient|(?:ΣK|∑K|sum K))\s*(?:is|=|of)?\s*(\d+(?:\.\d+)?)/i.exec(t);
+  if(sum){ if(ks.length) return null; ks.push({n:1, k:parseFloat(sum[1])}); }
+  return ks;
+}
+function phDims(t){
+  function all(re){ var o = [], m; while((m = re.exec(t))) o.push(m); return o; }
+  return {D:all(/(?:\bD\s*=|diameter\s*(?:D\s*)?(?:=|of|is)?)\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)(?![\w\/])/g), L:all(/(?:\bL\s*=|length\s*(?:L\s*)?(?:=|of|is)?)\s*(\d+(?:\.\d+)?)\s*m(?![\w\/])/g), f:/(?:friction factor|\bf\b)[^0-9\n]{0,12}?(0\.\d+)/.exec(t)};
+}
+function scPumpHead(text){
+  var t = kText(text).replace(/₁/g, "1").replace(/₂/g, "2").replace(/³/g, "^3"), low = t.toLowerCase();
+  if(!/pump/.test(low) || !/head/.test(low) || !/reservoir|tank/.test(low)) return null;
+  if(/parallel|turbine|colebrook|moody|branch/.test(low)) return null;
+  function one(re){ var m = re.exec(t); return m ? parseFloat(m[1]) : null; }
+  var Qm = /(\d+(?:\.\d+)?)\s*(m\^3\s*\/\s*s|L\s*\/\s*s|litres? per second)/.exec(t); if(!Qm) return null;
+  var Q = parseFloat(Qm[1]) * (/^(?:L|l)/.test(Qm[2]) ? 0.001 : 1);
+  /* split at "Pipe 1:", "Pipe 2:" … when the line has several pipes */
+  var chunks = t.split(/\n\s*(?:[-*•]\s*)?(?=(?:[Pp]ipe|[Ss]ection|[Ss]egment)\s*(?:\d|[A-C])\s*:)/), segs = [], i;
+  var head = chunks[0], shared = null, scale = {mm:0.001, cm:0.01, m:1};
+  if(chunks.length >= 3){
+    var questions = chunks[chunks.length - 1].split(/\n(?=\s*(?:Questions|Find|Calculate|Determine|Compute|\d\.)\b)/);
+    chunks[chunks.length - 1] = questions.shift(); var tail = questions.join("\n");
+    if(/\bK(?:_?[A-Za-z]{1,6})?\s*=\s*\d/.test(head + tail)) return null;
+    shared = phDims(head);
+    for(i = 1; i < chunks.length; i++){
+      var d = phDims(chunks[i]), f0 = d.f || shared.f, ks0 = phLossK(chunks[i]);
+      if(d.D.length !== 1 || d.L.length !== 1 || !f0 || ks0 === null) return null;
+      segs.push({D:parseFloat(d.D[0][1]) * scale[d.D[0][2]], L:parseFloat(d.L[0][1]), f:parseFloat(f0[1]), ks:ks0});
+    }
+  } else {
+    if(/series|second pipe|two pipes|three pipes|diameters?[^.\n]{0,20}\d\s*(?:mm|cm|m)\s*(?:and|,)\s*\d/.test(low)) return null;
+    var d1 = phDims(t), ks1 = phLossK(t);
+    if(d1.D.length !== 1 || d1.L.length !== 1 || !d1.f || !ks1 || !ks1.length) return null;
+    segs.push({D:parseFloat(d1.D[0][1]) * scale[d1.D[0][2]], L:parseFloat(d1.L[0][1]), f:parseFloat(d1.f[1]), ks:ks1});
+  }
+  var z1 = one(/z_?1\s*=\s*(-?\d+(?:\.\d+)?)/), z2 = one(/z_?2\s*=\s*(-?\d+(?:\.\d+)?)/), dz = null;
+  if(z1 !== null && z2 !== null) dz = z2 - z1;
+  else { var up = /(\d+(?:\.\d+)?)\s*m\s+(?:higher|above the (?:lower|first|supply)[^.\n]{0,30})/i.exec(t) || /(?:elevation difference|difference in (?:elevation|level|surface levels?)|static lift|static head)\s*(?:of|is|=)?\s*(\d+(?:\.\d+)?)\s*m/i.exec(t); if(up) dz = parseFloat(up[1]); }
+  if(dz === null) return null;
+  var rho = one(/(?:density|ρ|\brho)\s*(?:=|of|is)?\s*(\d+(?:\.\d+)?)\s*kg/), rhoNote = ""; if(rho === null){ if(!/water/.test(low)) return null; rho = 1000; rhoNote = " (water, assumed)"; }
+  var G = kG(t), g = G.v, pr = [], m, pre = /(\d+(?:\.\d+)?)\s*(kPa|MPa|Pa|bar)(?![A-Za-z])/g; while((m = pre.exec(t))) pr.push(m); if(pr.length > 1) return null;
+  var dP = pr.length ? parseFloat(pr[0][1]) * {Pa:1, kPa:1000, MPa:1e6, bar:1e5}[pr[0][2]] : 0;
+  if(pr.length && /absolute/.test(low)) return null;
+  if(pr.length && /lower (?:reservoir|tank)[^.\n]*?pressuri[sz]ed/.test(low)) dP = -dP;
+  var L = [{k:"head", t:segs.length > 1 ? "Pipes in series with a pump between two reservoirs" : "Pipe line with a pump between two reservoirs"}];
   function S(x){ L.push({k:"step", t:x}); } function A(x){ L.push({k:"ans", t:x}); }
   S("ρ = " + rho + " kg/m³" + rhoNote + ".  " + G.note);
-  S("A = π·D²/4 = " + cmF(A0) + " m²");
-  A("Mean flow velocity v = Q/A = " + cmF(v) + " m/s");
-  S("Sum of minor loss coefficients: " + ks.map(function(x){ return (x.n > 1 ? x.n + " × " : "") + x.k; }).join(" + ") + " = " + cmF(SK));
-  A("Major head loss = f·(L/D)·v²/2g = " + cmF(hM) + " m");
-  A("Minor head loss = ΣK·v²/2g = " + cmF(hm) + " m");
+  var hM = 0, hm = 0;
+  segs.forEach(function(sg, j){
+    var tag = segs.length > 1 ? " in pipe " + (j + 1) : "", A0 = Math.PI * sg.D * sg.D / 4, v = Q / A0, hv = v * v / (2 * g), SK = sg.ks.reduce(function(a, x){ return a + x.n * x.k; }, 0), major = sg.f * sg.L / sg.D * hv, minor = SK * hv;
+    S("A = π·D²/4 = " + cmF(A0) + " m²" + tag);
+    A("Mean flow velocity v = Q/A" + tag + " = " + cmF(v) + " m/s");
+    if(sg.ks.length) S("Sum of minor loss coefficients" + tag + ": " + sg.ks.map(function(x){ return (x.n > 1 ? x.n + " × " : "") + x.k; }).join(" + ") + " = " + cmF(SK));
+    A("Major head loss" + tag + " = f·(L/D)·v²/2g = " + cmF(major) + " m");
+    A("Minor head loss" + tag + " = ΣK·v²/2g = " + cmF(minor) + " m");
+    hM += major; hm += minor;
+  });
+  var hL = hM + hm, hp = dz + dP / (rho * g) + hL, P = rho * g * Q * hp;
   A("Total head loss h_L = " + cmF(hL) + " m");
-  S("Energy equation: h_p = (z2 − z1) + ΔP/(ρg) + h_L = " + cmF(z2 - z1) + " + " + cmF(dP / (rho * g)) + " + " + cmF(hL));
+  S("Energy equation: h_p = Δz + ΔP/(ρg) + h_L = " + cmF(dz) + " + " + cmF(dP / (rho * g)) + " + " + cmF(hL));
   A("Required pump head h_p = " + cmF(hp) + " m");
   A("Hydraulic pump power P = ρ·g·Q·h_p = " + cmF(P / 1000) + " kW");
   var eff = /efficiency\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)\s*%/i.exec(t) || /(\d+(?:\.\d+)?)\s*%\s*efficien/i.exec(t);
   if(eff) A("Shaft power at " + eff[1] + " % efficiency = " + cmF(P / 1000 / (parseFloat(eff[1]) / 100)) + " kW");
-  L.push({k:"note", t:"Assumes the water surfaces in both reservoirs are still and large."});
+  L.push({k:"note", t:"Assumes the water surfaces in both reservoirs are still and large" + (segs.length > 1 ? ", and only the losses listed for each pipe" : "") + "."});
   return {lines:L};
 }
 function scRound2(text){ return scRoast(text) || scProjTarget(text) || scVdw(text) || scPumpHead(text); }
@@ -13013,7 +13048,7 @@ function solveTail(text0, seed){
   try{ text = solveNorm(wpPre(text)); }catch(ne){}
   var ex = expandQuestions(scSplitAsk(scStripSolve(text))), res = solveText(ex.text, seed || {}, {phys:true}), pre = ex.notes || [];
   if(prose){
-    var bad = res.lines.some(function(l){ return /Unknown symbol|in (?:[5-9]|\d\d) unknowns|^\s*=\s*-?\d/.test(String(l.t)); }) || pre.some(function(l){ return l.k === "err"; }) && !res.lines.some(function(l){ return l.k === "ans"; });
+    var bad = res.lines.some(function(l){ return /Unknown symbol|in (?:[5-9]|\d\d) unknowns|have no value yet|^\s*=\s*-?\d/.test(String(l.t)); }) || pre.some(function(l){ return l.k === "err"; }) && !res.lines.some(function(l){ return l.k === "ans"; });
     var solved = ex.goal && res.vars.hasOwnProperty(ex.goal);
     var echo = solved && new RegExp("\\b" + ex.goal + "\\s*=\\s*-?[\\d.]+\\s*(?:$|\\n)").test(ex.text) && !res.lines.some(function(l){ return l.k === "ans"; });
     if(echo) return scUnsupportedWords("the only value I found for the quantity asked is one you gave me.");
