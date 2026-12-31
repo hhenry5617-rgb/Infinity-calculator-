@@ -5551,6 +5551,9 @@ function scExtract(text){
       var tag = dm[1] ? dm[1].toLowerCase() : "";
       unit = tag ? unitAtom(tag.charAt(0) === "c" ? "°C" : tag.charAt(0) === "f" ? "°F" : "K") : unitAtom("°");
       uEnd = all[i].end + dm[0].length; ustr = dm[0].trim();
+      /* "1.86 °C kg/mol" is a cryoscopic constant, not a temperature */
+      var cmp = /^\s*[·.*]?\s*(?:kg\s*(?:\/\s*mol|[·.* ]?\s*mol\s*\^?\s*(?:-\s*1|⁻¹))|\/\s*m(?![A-Za-z0-9]))/.exec(text.substring(uEnd));
+      if(cmp){ unit = {dim:[0,1,0,0,1,-1,0], f:scFr("1"), ang:false}; uEnd += cmp[0].length; ustr += cmp[0].replace(/\s+$/, ""); }
     } else {
       var words = [], rr = rest.replace(/^\s+/, ""), wm, off = rest.length - rr.length, w, tot = 0;
       var wrx = /^(\S+)(\s+)?/;
@@ -5833,6 +5836,7 @@ function scAnswerCore(R, c, text){
   if(R.gi.G === "" && !R.gi.sym && c.unused > 0) return null;
   if(/G\s*\*?\s*c|Gc/.test(c.f.eq) && !/orbit|satellite|planet|moon|gravit|earth|sun\b|star\b|mass of/i.test(text)) return null; /* gravitation needs a gravitation word */
   if(/mu\s*\*\s*g/.test(c.f.eq) && !/friction|skid|brak|coefficient|slid|stop|rough|μ/i.test(text)) return null;
+  if(/S-P lag/i.test(c.f.name) && !/earthquake|seism|epicent|[ps][- ]?waves?\b|tremor/i.test(text)) return null; /* earthquake formula needs an earthquake */
   var f = c.f, goalSym = c.goal, grole = SC_R[f.vars[goalSym]], env = {}, readParts = [], oldP = PREC, convLines = [], notes = [];
   var pool = c.poolF, sym, def;
   for(sym in c.as.map){
@@ -5868,7 +5872,9 @@ function scAnswerCore(R, c, text){
   if(vals.length === 2 && dCmp(vals[0], dNeg(vals[1])) === 0 && sol.method === "algebra"){ var pv0 = vals[0].n ? vals[1] : vals[0]; vals = [pv0]; lines.push({k:"note", t:"The negative root only reverses the direction; the magnitude is " + scNumFmt(pv0, 12) + "."}); }
   if(grole.pos && sol.vals.length > vals.length) lines.push({k:"note", t:"A negative " + scRoleName(grole.key) + " is not physical here, so it is dropped."});
   /* inverse trig roots outside sensible range */
-  if(!vals.length){ lines.push({k:"err", t:"No valid value of " + scPretty(goalSym) + " exists for these numbers."}); return {lines:lines}; }
+  var ur = {}, ku;
+  for(ku in c.used) if(c.poolF[ku] && !c.poolF[ku].implicit) ur[ku] = 1;
+  if(!vals.length){ lines.push({k:"err", t:"No valid value of " + scPretty(goalSym) + " exists for these numbers."}); return {lines:lines, usedReal:ur, role:grole.key, formula:f.name, twoBody:f.order.some(function(k){ return /[12]$/.test(f.vars[k]); })}; }
   if(grole.key === "force" && vals.length === 1 && vals[0].n && /\b(?:stop\w*|brak\w*|decelerat\w*|rebound\w*|bounc\w*|hit back|crash\w*|impact|crumpl\w*)\b/.test(R.low)){ vals = [dNeg(vals[0])]; lines.push({k:"note", t:"The force comes out negative because it acts against the motion; its magnitude is shown."}); }
   vals.forEach(function(v, idx){
     var sv = scShowVal(grole, v), label = scPretty(goalSym) + (vals.length > 1 ? " (" + (idx + 1) + ")" : "");
@@ -5887,9 +5893,7 @@ function scAnswerCore(R, c, text){
   }
   if(alts.length) lines.push({k:"note", t:"Another formula that could also fit your wording: " + alts.join("; ") + ". Rephrase or give symbols (e.g. “find F”) if you meant that one."});
   var ans = vals[0];
-  var ur = {}, ku;
-  for(ku in c.used) if(c.poolF[ku] && !c.poolF[ku].implicit) ur[ku] = 1;
-  return {lines:lines, goal:goalSym, value:ans, role:grole.key, formula:f.name, usedReal:ur, nReal:R.pool.length};
+  return {lines:lines, goal:goalSym, value:ans, role:grole.key, formula:f.name, usedReal:ur, nReal:R.pool.length, twoBody:f.order.some(function(k){ return /[12]$/.test(f.vars[k]); })};
 }
 
 /* ===== graph tool for the Solve tab ===== */
@@ -11001,7 +11005,9 @@ function scRoute(text){
   try{ r = scChemMulti(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = scHorizontal(text) || scOrifice(text) || scReservoir(text) || scPipe(text) || scChase(text) || scBraking(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   var multiNum = null; try{ multiNum = tbSplitQuestions(text); }catch(e){}
-  try{ r = multiNum ? null : scSchool(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
+  try{ r = multiNum ? null : scSchool(text); }catch(e){ r = null; }
+  if(ok(r) && scIsProse(rawText)){ var lost = []; try{ lost = scDropped(text, scSchool); }catch(e){} if(lost.length) r = scUnsupportedWords("the method that matched does not use the value " + lost.join(", ") + " from your question, so I have not used it."); }
+  if(ok(r)) return {lines:r.lines};
   if(!multiNum && cmComplex(text)) return cmUnsupported("it combines several substances or stages that I cannot solve together.");
   if(!multiNum && scMultiBody(text)) return scUnsupportedWords("it has more than one moving body or stage (for example a reaction time followed by braking).");
   try{ r = scScience(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines, consts:r.consts};
@@ -11029,7 +11035,7 @@ function scRoute(text){
   if(ok(h2)) return {lines:h2.lines};
   var gr = null; try{ gr = scGraphT(text, 12) || scGraph(text, 12); }catch(ge){ gr = [{k:"err", t:ge && ge.message ? ge.message : "Graph error"}]; } if(gr) return {lines:gr.lines || gr, plot:gr.plot || null};
   if(scListedParts(rawText) && scIsProse(rawText)) return scUniformParts(rawText) || scUnsupportedWords("it asks several linked questions and I have no solver for this whole setup.");
-  var sc = null; if(!/^\s*[A-Za-z_][\w₀-₉]*\s*(?:=|≔)/m.test(text)){ try{ sc = scAnswer(scDecor(text)); }catch(se){ sc = null; } }
+  var sc = null; if(!/^\s*[A-Za-z_][\w₀-₉]*\s*(?:=|≔)/m.test(text)){ try{ sc = scAccepted(scDecor(text), rawText); }catch(se){ sc = null; } }
   if(ok(sc)) return {lines:sc.lines, ans:sc.value};
   var pfl = null; try{ pfl = scProseFail(text); }catch(pfe){ pfl = null; } if(pfl) return {lines:pfl};
   return null;
@@ -12734,6 +12740,7 @@ function scDecor(text){
   for(i = 0; i < lines.length; i++){ var m = /^\s*(\d{1,2})[.)](?:\s+(?=\D)|\s*$)/.exec(lines[i]); if(m) nums.push(+m[1]); }
   var listed = nums.length >= 2 && nums[1] === nums[0] + 1 || /^\s*(?:questions?|tasks?|required)\s*:/im.test(text);
   return lines.map(function(l){
+    l = l.replace(/^\s*(?:question|q|problem|exercise)\s*\d{1,3}\b\s*[:.)\-]?\s*/i, "");
     if(/^\s*(?:questions?|tasks?|parts?|required|data|given)\s*:\s*$/i.test(l) || /^[^=0-9]*&[^=0-9]*:\s*$/.test(l)) return "";
     if(listed) l = l.replace(/^\s*\d{1,2}[.)](?:\s+(?=\D)|\s*$)/, "");
     var cut = l.replace(/\(([^()=]*)\)/g, function(all, inner){ return (inner.match(/\b[A-Za-z]{3,}\b/g) || []).length >= 3 ? "" : all; });
@@ -12747,13 +12754,66 @@ function scUniformParts(text){
   for(i = 0; i < lines.length; i++){ m = /^\s*\d{1,2}[.)]\s+(.+)$/.exec(lines[i]); if(m) parts.push(m[1]); else if(!parts.length) intro.push(lines[i]); }
   var setup = scDecor(intro.join(" "));
   if(!/accelerat|decelerat|from rest/i.test(setup) || /thrown|project|dropped|falls?\b|rolls?|off\s+a|incline|then\b/i.test(setup)) return null;
-  var out = [];
+  var out = [], everUsed = {};
   for(i = 0; i < parts.length; i++){
     var r = null; try{ r = scAnswer(setup + " " + parts[i]); }catch(e){}
     if(!r || !r.lines.some(function(l){ return l.k === "head" && /^Kinematics/.test(l.t); })) return null;
+    scUnused(setup + " " + parts[i], r).used.forEach(function(k){ everUsed[k] = 1; });
     out.push({k:"head", t:"Part " + (i + 1) + ":  " + parts[i]}); out = out.concat(r.lines);
   }
+  /* every value in the shared set-up has to matter to at least one part */
+  if(scGivens(setup).some(function(v){ return !everUsed[v.raw + " " + v.ustr] && !scMassLike(v); })) return null;
   return {lines:out};
+}
+/* ===== acceptance check for the general formula matcher =====
+   A keyword match is only a guess. It is accepted for a worded question when the formula chain actually used the values
+   that were given; a value the physics cannot depend on is named; anything else means the wrong formula was picked. */
+function scGivens(text){ scInit(); return scExtract(normQ(String(text).replace(/[−–]/g, "-").replace(/\s+/g, " "))).filter(function(v){ return v.unit; }); }
+function scDimIs(v, d){ return v.unit.dim.join(",") === d; }
+function scMassLike(v){ return scDimIs(v, "0,1,0,0,0,0,0"); }
+function scUnused(text, res){
+  var R = scSolveText(text, {}), u = res.usedReal || {}, out = {list:[], used:[]};
+  R.pool.forEach(function(v, i){ if(!v.unit && !/(?:coefficient|efficiency|factor|ratio|index)[^.,;?\d]{0,30}$/.test(v.ctxB)) return; if(u[i] || v.ignorable) out.used.push(v.raw + " " + v.ustr); else out.list.push(v); });
+  return out;
+}
+function scHarmless(v, res, text){
+  if(scMassLike(v)) return /^(?:acceleration|speed|speed_i|speed_f|time|distance|height)$/.test(res.role) && /frictionless|smooth|no friction|friction (?:is )?(?:negligible|ignored|neglected)|dropped|free[- ]fall|thrown/i.test(text);
+  if(scDimIs(v, "0,0,1,0,0,0,0")) return res.role === "force" && /F\s*=\s*m|Newton/i.test(res.formula + " " + (res.lines[0] && res.lines[0].t));
+  if(scDimIs(v, "0,1,0,0,0,-1,0")) return /heat/i.test(res.formula);
+  return false;
+}
+/* several inputs with the same unit can be swapped freely, so the question has to say which is which */
+function scUnnamed(text, res){
+  var f = SC_F.filter(function(x){ return x.name === res.formula; })[0]; if(!f || f.kw.test(String(text).toLowerCase())) return false;
+  var R = scSolveText(text, {}), c = R.cands.filter(function(x){ return x.f === f; })[0]; if(!c) return false;
+  var byDim = {}, sym; for(sym in c.as.map){ var v = c.poolF[c.as.map[sym]]; if(v.implicit || !v.unit) continue; var role = SC_R[f.vars[sym]], k = v.unit.dim.join(","); (byDim[k] = byDim[k] || []).push(scKw(role, v) >= 1.5 || v.label === sym); }
+  return Object.keys(byDim).some(function(k){ return byDim[k].length >= 3 && byDim[k].indexOf(false) >= 0; });
+}
+/* For pattern solvers: change one measured value and solve again. If the answers do not move, the solver never used it. */
+var SC_MEASURE = /(^|[^A-Za-z0-9._^])(\d+(?:\.\d+)?)(?=\s*(?:(?:mm|cm|km|m|mg|g|kg|mL|L|ms|s|min|h|hours?|minutes?|seconds?|days?|years?|K|atm|kPa|Pa|mol|M|kN|N|kJ|J|kW|W|V|A|litres?|metres?)(?![A-Za-z])|°\s*C|%))/g;
+function scDropped(text, run){
+  var src = String(text), vals = src.match(SC_MEASURE) || [], lost = [], i;
+  function ans(r){ return r && r.lines ? r.lines.filter(function(l){ return l.k === "ans"; }).map(function(l){ return l.t; }).join("|") : "(none)"; }
+  if(!vals.length || vals.length > 12) return lost;
+  var base = ans(run(src));
+  for(i = 0; i < vals.length; i++){
+    var n = -1, was = "", changed = src.replace(SC_MEASURE, function(all, pre, num){ n++; if(n !== i) return all; was = num; return pre + String(+(parseFloat(num) * 1.37 + 0.11).toFixed(4)); });
+    var other = null; try{ other = ans(run(changed)); }catch(e){ other = "(error)"; }
+    if(other === base) lost.push(was);
+  }
+  return lost;
+}
+function scAccepted(text, raw){
+  var res = scAnswer(text); if(!res || !res.formula || !scIsProse(raw)) return res;
+  var head = String(res.formula || "formula"), extra = scUnused(text, res).list;
+  var two = /\b(ball|car|train|stone|particle|body|trolley|truck|object|runner|cyclist)\s*(?:A|1)\b[\s\S]*\b\1\s*(?:B|2)\b/i.test(raw) || /\b(?:another|the second|a second)\s+(?:ball|car|train|stone|particle|body|trolley|truck|object|runner|cyclist)\b/i.test(raw);
+  if(two && !res.twoBody) return scUnsupportedWords("it describes two separate bodies, and the nearest formula (" + head + ") is for one.");
+  var bad = extra.filter(function(v){ return !scHarmless(v, res, raw); });
+  if(res.value === undefined) return scUnsupportedWords("the nearest formula (" + head + ") has no valid solution for these values, so a sign or a stage of the motion is probably missing.");
+  if(scUnnamed(text, res)) return scUnsupportedWords("the nearest formula (" + head + ") needs several values of the same kind and your question does not say which is which, so I have not used it.");
+  if(bad.length) return scUnsupportedWords("the nearest formula (" + head + ") would ignore " + bad.map(function(v){ return v.raw + " " + v.ustr; }).join(", ") + ", so it is probably the wrong one and I have not used it.");
+  if(extra.length) res.lines.push({k:"note", t:"Not needed for this answer: " + extra.map(function(v){ return v.raw + " " + v.ustr; }).join(", ") + "."});
+  return res;
 }
 function scIsProse(text){ var w = String(text).replace(/\b(?:sqrt|sinh?|cosh?|tanh?|asin|acos|atan|log|exp|abs|solve|find|integrate|derivative|limit|where|and|given)\b/gi, " ").match(/\b[A-Za-z]{3,}\b/g) || []; return w.length >= 6; }
 /* two or more moving bodies, or several phases of motion: one flat set of u, v, a, t, s would mix them up */
