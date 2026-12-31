@@ -11002,6 +11002,7 @@ function scRoute(text){
   try{ r = scAstro(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = scTable(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = (tbSplitQuestions(text) && !ecOneProblem(text)) ? null : scElectro(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
+  try{ r = scRound2(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = scChemMulti(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = scHorizontal(text) || scOrifice(text) || scReservoir(text) || scPipe(text) || scChase(text) || scBraking(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   var multiNum = null; try{ multiNum = tbSplitQuestions(text); }catch(e){}
@@ -12734,6 +12735,187 @@ function cmComplex(text){
   return /\b(?:mixture|alloy)\b[\s\S]{0,400}(?:\bacid\b|HCl|H2SO4|react\w*|burn\w*|over water)|back[- ]?titrat|collected over water|\bvent(?:ed|ing)\b|limiting reagent/i.test(t);
 }
 function scChemMulti(text){ var t = cmNorm(text); return cmMixture(t) || cmVent(t) || cmYield(t); }
+/* ===== impure sample roasted, products then taken up by solutions ===== */
+var RS_BASE = {SO2:["Na2SO3", "K2SO3"], SO3:["Na2SO4", "K2SO4"], CO2:["Na2CO3", "K2CO3"]};
+var RS_OXIDE = {ZnO:"Zn", CuO:"Cu", MgO:"Mg", CaO:"Ca", FeO:"Fe", NiO:"Ni", PbO:"Pb"};
+function rsNorm(text){ return cmNorm(text).replace(/₅/g, "5").replace(/₆/g, "6").replace(/₇/g, "7").replace(/₈/g, "8").replace(/→|⟶|=>/g, "->"); }
+function scRoast(text){
+  var t = rsNorm(text);
+  if(!/->/.test(t) || !/roast|heated|burn|combust|decompos|calcin/i.test(t) || !/NaOH|KOH|HCl|H2SO4/.test(t)) return null;
+  var eq = /((?:\d+\s*)?[A-Z][A-Za-z0-9]*(?:\((?:s|g|l|aq)\))?(?:\s*\+\s*(?:\d+\s*)?[A-Z][A-Za-z0-9]*(?:\((?:s|g|l|aq)\))?)*)\s*->\s*((?:\d+\s*)?[A-Z][A-Za-z0-9]*(?:\((?:s|g|l|aq)\))?(?:\s*\+\s*(?:\d+\s*)?[A-Z][A-Za-z0-9]*(?:\((?:s|g|l|aq)\))?)*)/.exec(t);
+  if(!eq) return null;
+  function side(s){ var o = {}; s.split("+").forEach(function(p){ var m = /^\s*(\d*)\s*([A-Z][A-Za-z0-9]*)/.exec(p); if(m) o[m[2]] = m[1] ? +m[1] : 1; }); return o; }
+  var L0 = side(eq[1]), R0 = side(eq[2]), sm = /(\d+(?:\.\d+)?)\s*g\s+(?:sample|portion|piece|mass)?\s*of\s+(?:an?\s+)?(impure\s+)?([A-Z][A-Za-z0-9]*)/.exec(t);
+  if(!sm || !L0[sm[3]]) return null;
+  var main = sm[3], mass = parseFloat(sm[1]), pm = /(\d+(?:\.\d+)?)\s*%\s*(?:pure\b|purity|[A-Z][A-Za-z0-9]*\s+by\s+mass|by\s+mass)/.exec(t) || /purity\s*(?:of|is|=)\s*(\d+(?:\.\d+)?)\s*%/i.exec(t);
+  if(!pm && sm[2]) return null;
+  var pur = pm ? parseFloat(pm[1]) / 100 : 1, given = cmGivenM(t);
+  function M(f){ var inline = new RegExp("\\b" + f + "\\s*\\(\\s*M\\s*=\\s*(\\d+(?:\\.\\d+)?)").exec(t); if(inline) return parseFloat(inline[1]); return given[f] || s5Formula(f).mass; }
+  var sols = [], m, V = "(\\d+(?:\\.\\d+)?)\\s*(mL|cm\\^?3|cm³|L|dm\\^?3|dm³)", C = "(\\d+(?:\\.\\d+)?)\\s*(?:M|mol\\s*\\/\\s*(?:L|dm\\^?3|dm³))", re = new RegExp(V + "\\s*(?:of\\s+)?(?:an?\\s+)?" + C + "\\s*(?:aqueous\\s+|dilute\\s+)?(NaOH|KOH|HCl|H2SO4)", "g");
+  while((m = re.exec(t))) sols.push({V:parseFloat(m[1]) * (/^(?:m|cm)/i.test(m[2]) ? 0.001 : 1), c:parseFloat(m[3]), r:m[4]});
+  if(!sols.length) return null;
+  var pure = mass * pur, n0 = pure / M(main), nOf = {}, k;
+  for(k in R0) nOf[k] = n0 * R0[k] / L0[main];
+  var L = [{k:"head", t:"Roasting, then each product treated separately"}];
+  function S(x){ L.push({k:"step", t:x}); } function A(x){ L.push({k:"ans", t:x}); }
+  S("Pure " + main + " = " + cmF(mass) + " g × " + cmF(pur * 100) + " % = " + cmF(pure) + " g = " + cmF(n0) + " mol  (M = " + cmF(M(main)) + " g/mol)");
+  for(k in R0) S("From the equation: n(" + k + ") = " + cmF(n0) + " × " + R0[k] + "/" + L0[main] + " = " + cmF(nOf[k]) + " mol");
+  var side3 = /(\d+(?:\.\d+)?)\s*%\s*of\s+(?:the\s+)?SO2\s*(?:\(g\))?\s*(?:is\s+|gets\s+|were\s+|was\s+)?(?:oxidi[sz]\w*|converted)\s*(?:further\s+)?(?:to|into)\s+SO3/i.exec(t), did = 0, i;
+  for(i = 0; i < sols.length; i++){
+    var s = sols[i], nr = s.V * s.c;
+    if(s.r === "NaOH" || s.r === "KOH"){
+      var gas = null; for(k in RS_BASE) if(R0[k]) gas = k; if(!gas) return null;
+      var salt = RS_BASE[gas][s.r === "NaOH" ? 0 : 1], ng = nOf[gas], need = 2 * ng, lim = nr < need - 1e-9, made = lim ? nr / 2 : ng;
+      S(gas + " + 2" + s.r + " -> " + salt + " + H2O:  have " + cmF(ng) + " mol " + gas + " and " + cmF(nr) + " mol " + s.r + " (needs " + cmF(need) + " mol)");
+      A("Limiting reagent = " + (lim ? s.r : gas) + " (compare " + gas + "/1 = " + cmF(ng) + " with " + s.r + "/2 = " + cmF(nr / 2) + ")");
+      A("Mass of " + salt + " formed = " + cmF(made * M(salt)) + " g  (" + cmF(made) + " mol)");
+      A((lim ? gas + " left unabsorbed = " + cmF(ng - made) : s.r + " left over = " + cmF(nr - need)) + " mol");
+      if(side3 && gas === "SO2"){
+        var x = parseFloat(side3[1]) / 100, n3 = ng * x, left0 = Math.max(0, nr - need), salt3 = RS_BASE.SO3[s.r === "NaOH" ? 0 : 1];
+        S("Side reaction: " + cmF(x * 100) + " % of SO2 becomes SO3 = " + cmF(n3) + " mol.   SO3 + 2" + s.r + " -> " + salt3 + " + H2O");
+        S("SO3 and SO2 both use 2 mol of " + s.r + " per mole, so the total demand stays " + cmF(need) + " mol");
+        A("Remaining " + s.r + " moles: no change, " + cmF(left0) + " mol before and after");
+        if(lim){ var a3 = Math.min(n3, nr / 2), rest = (nr - 2 * a3) / 2;
+          L.push({k:"note", t:"The products do change. Assuming the more strongly acidic SO3 is absorbed first: " + salt3 + " = " + cmF(a3 * M(salt3)) + " g and " + salt + " = " + cmF(rest * M(salt)) + " g. The question does not fix this order, so treat the split as an assumption."}); }
+        else L.push({k:"note", t:"The product mix changes to " + cmF(n3 * M(salt3)) + " g " + salt3 + " and " + cmF((ng - n3) * M(salt)) + " g " + salt + "."});
+      }
+      did++;
+    } else {
+      var ox = null; for(k in R0) if(RS_OXIDE[k]) ox = k; if(!ox) return null;
+      var per = s.r === "HCl" ? 2 : 1, nx = nOf[ox], want = per * nx, el = RS_OXIDE[ox], prod = el + (s.r === "HCl" ? "Cl2" : "SO4");
+      S(ox + " + " + (per === 2 ? "2" : "") + s.r + " -> " + prod + " + H2O:  needs " + cmF(want) + " mol " + s.r + ", available " + cmF(nr) + " mol");
+      if(nr >= want - 1e-9){ A("Moles of " + s.r + " left unreacted = " + String(+(nr - want).toPrecision(3)) + " mol"); }
+      else { A("Moles of " + s.r + " left unreacted = 0 mol (the acid runs out)"); A("Mass of " + ox + " left undissolved = " + cmF((nx - nr / per) * M(ox)) + " g"); }
+      did++;
+    }
+  }
+  if(did !== sols.length) return null;
+  L.push({k:"note", t:"Assumes complete reaction, inert impurities, and only the salts written above."});
+  return {lines:L};
+}
+/* ===== projectile launched at an angle, optionally with a target moving along the ground ===== */
+function scProjTarget(text){
+  var t = kText(text).replace(/₀/g, "0"), low = t.toLowerCase();
+  if(!/launch|project|fired|shot|thrown|kicked/.test(low) || !/(?:above|below|to) the horizontal|angle of (?:elevation|projection|depression)/.test(low)) return null;
+  if(/drag|wind|spin|bounc|incline|slope|wall|fence|goal ?post|net\b|with air resistance|seconds? (?:later|after)|after a delay/.test(low)) return null;
+  var ang = t.match(new RegExp(KN + "\\s*(?:°|degrees?)", "g")) || []; if(ang.length !== 1) return null;
+  var th = parseFloat(ang[0]); if(/below the horizontal|angle of depression/.test(low)) th = -Math.abs(th); if(!(Math.abs(th) < 90)) return null;
+  var g = kG(t), body = t.replace(new RegExp("\\bg\\s*=\\s*" + KN + "\\s*m/s(?:\\^2|²)?", "g"), " ");
+  var sent = body.split(/[.?!;]\s+|\n/), v0 = null, vt = null, x0 = null, h = null, tgt = null, dir = 0, i, m, bad = false;
+  var OBJ = "(rover|target|car|truck|boat|ship|vehicle|robot|cart|runner|train)";
+  for(i = 0; i < sent.length; i++){
+    var s = sent[i], sl = s.toLowerCase(), om = new RegExp("\\b" + OBJ + "\\b").exec(sl), sp = s.match(new RegExp(KN + "\\s*m/s(?![\\^²\\d])", "g")) || [];
+    var launch = /launch|project|fired|shot|thrown|kicked/.test(sl) && /horizontal|angle|elevation|depression/.test(sl);
+    if(sp.length > 1) bad = true;
+    else if(sp.length === 1){ if(launch && v0 === null) v0 = parseFloat(sp[0]); else if(om && vt === null) vt = parseFloat(sp[0]); else bad = true; }
+    if(om && !launch){
+      tgt = tgt || om[1];
+      if((m = new RegExp(KN + "\\s*m\\s+(?:downrange|away|ahead|from|in front|horizontally)").exec(sl)) || (m = new RegExp("(?:distance of|at x ?=|starts at)\\s*" + KN + "\\s*m(?![\\w/])").exec(sl))){ if(x0 === null) x0 = parseFloat(m[1]); }
+      if(/moves? away|moving away|drives? away|driving away|recedes?|same direction/.test(sl)) dir = 1;
+      else if(/towards?|approach|closer/.test(sl)) dir = -1;
+      else if(/stationary|at rest|parked|not moving/.test(sl)){ vt = 0; dir = 1; }
+    }
+    if(h === null && ((m = new RegExp(KN + "\\s*m\\s+(?:above|high)").exec(sl)) || (m = new RegExp("(?:height of|cliff of height|tower of height)\\s*" + KN + "\\s*m(?![\\w/])").exec(sl)) || (m = new RegExp("from (?:a |an |the )?" + KN + "\\s*m[- ](?:high |tall )?(?:cliff|tower|building|platform)").exec(sl)))) h = parseFloat(m[1]);
+  }
+  if(bad || v0 === null || !(v0 > 0)) return null;
+  if(tgt && (x0 === null || vt === null || !dir)) return null;
+  if(h === null){ if(/cliff|tower|building|roof|platform|bridge|height of/.test(low.replace(/maximum height|greatest height/g, ""))) return null; h = 0; }
+  if(!tgt && h === 0 && th <= 0) return null;
+  var G = g.v, rad = th * Math.PI / 180, vx = v0 * Math.cos(rad), vy = v0 * Math.sin(rad), T = (vy + Math.sqrt(vy * vy + 2 * G * h)) / G, R = vx * T, H = h + (vy > 0 ? vy * vy / (2 * G) : 0);
+  if(!(T > 0)) return null;
+  var L = [{k:"head", t:"Projectile motion" + (tgt ? " with a target on the ground" : "")}];
+  function S(x){ L.push({k:"step", t:x}); } function A(x){ L.push({k:"ans", t:x}); }
+  S(g.note + "  Components: vx = " + v0 + "·cos " + th + "° = " + kF(vx) + " m/s,  vy = " + v0 + "·sin " + th + "° = " + kF(vy) + " m/s");
+  S("Landing (y = 0): " + h + " + " + kF(vy) + "·t − " + kF(G / 2) + "·t² = 0, positive root");
+  A("Time of flight = " + kF(T) + " s");
+  A("Horizontal range = vx·t = " + kF(R) + " m");
+  A("Maximum height above the ground = h + vy²/(2g) = " + kF(H) + " m");
+  if(tgt){
+    var xt = x0 + dir * vt * T, gap = Math.abs(R - xt);
+    S("The " + tgt + " at impact: x = " + x0 + (dir > 0 ? " + " : " − ") + vt + " × " + kF(T) + " = " + kF(xt) + " m");
+    A(gap < 0.5 ? "Hit: the projectile lands on the " + tgt + " (distance apart " + kF(gap) + " m)" : "No hit. Separation distance at impact = " + kF(gap) + " m (the projectile lands " + (R < xt ? "short of" : "beyond") + " the " + tgt + ")");
+  }
+  L.push({k:"note", t:"Assumes no air resistance and level ground."});
+  return {lines:L};
+}
+/* ===== van der Waals gas, with an optional reversible adiabatic change ===== */
+function scVdw(text){
+  var t = rsNorm(text).replace(/²/g, "^2").replace(/\*\s*/g, "*"), low = t.toLowerCase();
+  if(!/van der waals/.test(low)) return null;
+  var a = /\ba\s*=\s*(\d+(?:\.\d+)?)\s*(L|dm\^?3|dm³|Pa|m)[^,;\n]*?(bar|atm|Pa|m\^?6)/.exec(t), b = /\bb\s*=\s*(\d+(?:\.\d+)?)\s*(L|dm\^?3|dm³|m\^?3|cm\^?3)/.exec(t);
+  var Rm = /\bR\s*=\s*(0\.0?8\d+|8\.3\d+)\s*([A-Za-z0-9^*.·³()\/ -]{0,30})/.exec(t);
+  var n = /(\d+(?:\.\d+)?)\s*mol(?:es)?\b(?!\s*\/)/.exec(t), T = /(\d+(?:\.\d+)?)\s*(K\b|°\s*C)/.exec(t), vols = cmAll(/(\d+(?:\.\d+)?)\s*(?:L|litres?|liters?|dm\^?3|dm³)(?![A-Za-z^*·\/0-9])/g, t.replace(/\b[abR]\s*=\s*[^,;\n]*?(?=,| and |\.\s|\n|$)/g, " "));
+  if(!a || !b || !n || !T || !vols.length) return null;
+  if(!/L|dm/.test(a[2]) || !/^(?:L|dm)/.test(b[2]) || !/^(?:bar|atm)$/.test(a[3])) return null;
+  var unit = a[3], R;
+  if(Rm){ var ru = Rm[2]; if(/J|Pa/.test(ru) || parseFloat(Rm[1]) > 1) R = unit === "bar" ? 0.0831446 : 0.0820574; else { var rp = /bar/i.test(ru) ? "bar" : /atm/i.test(ru) ? "atm" : (parseFloat(Rm[1]) > 0.0825 ? "bar" : "atm"); R = parseFloat(Rm[1]) * (rp === unit ? 1 : unit === "bar" ? 1.01325 : 1 / 1.01325); } }
+  else R = unit === "bar" ? 0.0831446 : 0.0820574;
+  var nn = parseFloat(n[1]), TT = parseFloat(T[1]) + (T[2] === "K" ? 0 : 273.15), V = parseFloat(vols[0][1]), av = parseFloat(a[1]), bv = parseFloat(b[1]);
+  if(!(V > nn * bv)) return null;
+  var Pi = nn * R * TT / V, first = nn * R * TT / (V - nn * bv), corr = av * nn * nn / (V * V), Pv = first - corr, dev = (Pv - Pi) / Pi * 100;
+  var L = [{k:"head", t:"Real gas (van der Waals) and ideal gas"}];
+  function S(x){ L.push({k:"step", t:x}); } function A(x){ L.push({k:"ans", t:x}); }
+  S("n = " + nn + " mol, V = " + V + " L, T = " + cmF(TT) + " K, R = " + cmF(R) + " L·" + unit + "/(mol·K), a = " + av + ", b = " + bv);
+  S("Ideal: P = nRT/V");
+  A("Ideal gas pressure = " + cmF(Pi) + " " + unit);
+  S("van der Waals: P = nRT/(V − nb) − a·n²/V² = " + cmF(first) + " − " + cmF(corr));
+  A("van der Waals pressure = " + cmF(Pv) + " " + unit);
+  A("Deviation from ideal = (P_vdw − P_ideal)/P_ideal × 100 = " + cmF(dev) + " %");
+  if(/adiabat|isentrop/.test(low)){
+    var g = /(?:gamma|γ)\s*(?:=|is|of)\s*(\d+(?:\.\d+)?)/i.exec(t), V2 = /(?:to|into)\s+(?:a\s+(?:final\s+)?volume\s+of\s+)?(\d+(?:\.\d+)?)\s*(?:L|litres?|liters?|dm\^?3|dm³)/i.exec(t) || (vols.length === 2 ? vols[1] : null);
+    if(!g || !V2) L.push({k:"note", t:"Not computed: the adiabatic change needs both gamma and the final volume."});
+    else { var gv = parseFloat(g[1]), v2 = parseFloat(V2[1]), T2 = TT * Math.pow(V / v2, gv - 1), P2 = Pi * Math.pow(V / v2, gv);
+      S("Reversible adiabatic (ideal approximation), V: " + V + " → " + v2 + " L, γ = " + gv);
+      A("Final temperature = T·(V₁/V₂)^(γ−1) = " + cmF(T2) + " K");
+      A("Final pressure = P·(V₁/V₂)^γ = " + cmF(P2) + " " + unit);
+      L.push({k:"note", t:"The final pressure starts from the ideal pressure, as the ideal approximation requires."}); }
+  }
+  return {lines:L};
+}
+/* ===== pump in one pipe line between two reservoirs ===== */
+function scPumpHead(text){
+  var t = kText(text).replace(/₁/g, "1").replace(/₂/g, "2").replace(/³/g, "^3"), low = t.toLowerCase();
+  if(!/pump/.test(low) || !/head/.test(low) || !/reservoir|tank/.test(low)) return null;
+  if(/series pipes?|parallel|second pipe|two pipes|turbine|colebrook|moody/.test(low)) return null;
+  function all(re){ var o = [], m; while((m = re.exec(t))) o.push(m); return o; }
+  function one(re){ var m = re.exec(t); return m ? parseFloat(m[1]) : null; }
+  var Qm = /(\d+(?:\.\d+)?)\s*(m\^3\s*\/\s*s|L\s*\/\s*s)/.exec(t), Ds = all(/(?:\bD\s*=|diameter\s*(?:D\s*)?(?:=|of|is)?)\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)(?![\w\/])/g), Ls = all(/(?:\bL\s*=|length\s*(?:L\s*)?(?:=|of|is)?)\s*(\d+(?:\.\d+)?)\s*m(?![\w\/])/g);
+  var f = one(/(?:friction factor|\bf\b)[^0-9\n]{0,12}?(0\.\d+)/), z1 = one(/z_?1\s*=\s*(-?\d+(?:\.\d+)?)/), z2 = one(/z_?2\s*=\s*(-?\d+(?:\.\d+)?)/);
+  if(!Qm || Ds.length !== 1 || Ls.length !== 1 || f === null || z1 === null || z2 === null) return null;
+  var Q = parseFloat(Qm[1]) * (/^L/.test(Qm[2]) ? 0.001 : 1), D = parseFloat(Ds[0][1]) * {mm:0.001, cm:0.01, m:1}[Ds[0][2]], len = parseFloat(Ls[0][1]);
+  var rho = one(/(?:density|ρ|\brho)\s*(?:=|of|is)?\s*(\d+(?:\.\d+)?)\s*kg/), rhoNote = ""; if(rho === null){ rho = 1000; rhoNote = " (water, assumed)"; }
+  var G = kG(t), g = G.v, pr = all(/(\d+(?:\.\d+)?)\s*(kPa|MPa|Pa|bar)(?![A-Za-z])/g); if(pr.length > 1) return null;
+  var dP = pr.length ? parseFloat(pr[0][1]) * {Pa:1, kPa:1000, MPa:1e6, bar:1e5}[pr[0][2]] : 0;
+  if(pr.length && /absolute/.test(low)) return null;
+  if(pr.length && /lower (?:reservoir|tank)[^.\n]*?pressuri[sz]ed/.test(low)) dP = -dP;
+  var words = {one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8}, ks = [], m, re = /\bK(?:_?[A-Za-z]{1,6})?\s*=\s*(\d+(?:\.\d+)?)(\s*each)?/g, prev = 0;
+  while((m = re.exec(t))){
+    var lead = t.slice(prev, m.index).split(/[,;:\n]/).pop(), cnt = 1; prev = re.lastIndex;
+    var c = /\b(one|two|three|four|five|six|seven|eight|\d{1,2})\b(?!\s*°)/i.exec(lead.replace(/\d+\s*(?:°|degrees?|deg\b|-degree)/g, " "));
+    if(c && (m[2] || /s\b/.test(lead))) cnt = words[c[1].toLowerCase()] || +c[1]; else if(m[2]) return null;
+    ks.push({n:cnt, k:parseFloat(m[1])});
+  }
+  if(!ks.length) return null;
+  var SK = ks.reduce(function(s, x){ return s + x.n * x.k; }, 0), A0 = Math.PI * D * D / 4, v = Q / A0, hv = v * v / (2 * g), hM = f * len / D * hv, hm = SK * hv, hL = hM + hm, hp = (z2 - z1) + dP / (rho * g) + hL, P = rho * g * Q * hp;
+  var L = [{k:"head", t:"Pipe line with a pump between two reservoirs"}];
+  function S(x){ L.push({k:"step", t:x}); } function A(x){ L.push({k:"ans", t:x}); }
+  S("ρ = " + rho + " kg/m³" + rhoNote + ".  " + G.note);
+  S("A = π·D²/4 = " + cmF(A0) + " m²");
+  A("Mean flow velocity v = Q/A = " + cmF(v) + " m/s");
+  S("Sum of minor loss coefficients: " + ks.map(function(x){ return (x.n > 1 ? x.n + " × " : "") + x.k; }).join(" + ") + " = " + cmF(SK));
+  A("Major head loss = f·(L/D)·v²/2g = " + cmF(hM) + " m");
+  A("Minor head loss = ΣK·v²/2g = " + cmF(hm) + " m");
+  A("Total head loss h_L = " + cmF(hL) + " m");
+  S("Energy equation: h_p = (z2 − z1) + ΔP/(ρg) + h_L = " + cmF(z2 - z1) + " + " + cmF(dP / (rho * g)) + " + " + cmF(hL));
+  A("Required pump head h_p = " + cmF(hp) + " m");
+  A("Hydraulic pump power P = ρ·g·Q·h_p = " + cmF(P / 1000) + " kW");
+  var eff = /efficiency\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)\s*%/i.exec(t) || /(\d+(?:\.\d+)?)\s*%\s*efficien/i.exec(t);
+  if(eff) A("Shaft power at " + eff[1] + " % efficiency = " + cmF(P / 1000 / (parseFloat(eff[1]) / 100)) + " kW");
+  L.push({k:"note", t:"Assumes the water surfaces in both reservoirs are still and large."});
+  return {lines:L};
+}
+function scRound2(text){ return scRoast(text) || scProjTarget(text) || scVdw(text) || scPumpHead(text); }
+
 /* ===== prose clean-up: headers, list numbers and parenthetical remarks are not algebra ===== */
 function scDecor(text){
   var lines = String(text).split("\n"), nums = [], i;

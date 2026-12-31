@@ -1,0 +1,39 @@
+[
+ {
+  "q": "A 12.5 g sample of impure ZnS (84.0% ZnS by mass, inert gangue) is roasted completely in excess O2:\n2ZnS(s) + 3O2(g) -> 2ZnO(s) + 2SO2(g)\n\nThe resulting SO2(g) is absorbed into 250 mL of 0.450 M NaOH to form Na2SO3 (assume complete absorption to sulfite, no bisulfite). Separately, the ZnO(s) is dissolved in 180 mL of 1.20 M HCl.\n\nMolar masses: ZnS = 97.47 g/mol, ZnO = 81.38 g/mol, NaOH = 40.00 g/mol, HCl = 36.46 g/mol.\n\nQuestions:\n1. Which reagent is limiting in the SO2 + NaOH absorption step, and what mass of Na2SO3 (M = 126.04 g/mol) is formed?\n2. How many moles of HCl remain unreacted after dissolving ZnO?\n3. If 5% of SO2 oxidizes to SO3 before absorption, how does that change the remaining NaOH moles?",
+  "want": [
+   "Limiting reagent = NaOH",
+   "7.0898 g",
+   "0.000549",
+   "no change, 0 mol"
+  ]
+ },
+ {
+  "q": "A projectile is launched from a cliff 45.0 m above level ground at 38.0 m/s at 32.0° above the horizontal. At t = 0, a rover 195.0 m downrange moves away from the cliff at a constant 6.50 m/s. Use g = 9.81 m/s^2 and neglect air resistance.\n\nQuestions:\n1. Find the time of flight until the projectile hits ground level (y = 0) and its horizontal range.\n2. What is the maximum height above ground reached by the projectile?\n3. Does the projectile hit the rover at ground impact? If not, what is the separation distance at that instant?",
+  "want": [
+   "5.712 s",
+   "184.1 m",
+   "65.67 m",
+   "48.06 m"
+  ]
+ },
+ {
+  "q": "A 5.00 mol sample of CO2 is confined in a 2.50 L vessel at 350.0 K. For CO2, van der Waals constants are a = 3.658 L^2*bar/mol^2 and b = 0.04286 L/mol. Use R = 0.083145 L*bar/(mol*K).\n\nQuestions:\n1. Calculate the pressure using the ideal gas law (in bar).\n2. Calculate the pressure using the van der Waals equation (in bar) and the percentage deviation from ideal behavior.\n3. If the gas expands reversibly and adiabatically to 10.0 L with gamma = 1.30 (ideal approximation), estimate the final temperature and pressure.",
+  "want": [
+   "58.201 bar",
+   "49.026 bar",
+   "-15.765",
+   "230.91 K",
+   "9.5997 bar"
+  ]
+ },
+ {
+  "q": "Water (density = 1000 kg/m^3, g = 9.81 m/s^2) is pumped at Q = 0.0300 m^3/s from a lower reservoir (z_1 = 0.0 m, open to atmosphere) to an upper reservoir (z_2 = 28.0 m, pressurized at 50.0 kPa gauge).\n\nPipe details:\n- Diameter D = 0.150 m, total length L = 120.0 m, Darcy friction factor f = 0.022\n- Minor loss coefficients: entrance K_e = 0.50, three 90° elbows K_b = 0.30 each, exit K_x = 1.00.\n\nQuestions:\n1. Compute the mean flow velocity v in the pipe.\n2. Compute total major + minor head loss h_L.\n3. Calculate the required pump head h_p and hydraulic pump power P_hyd (in kW).",
+  "want": [
+   "1.6977",
+   "2.9378",
+   "36.035",
+   "10.605"
+  ]
+ }
+]
