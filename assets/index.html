@@ -5551,6 +5551,9 @@ function scExtract(text){
       var tag = dm[1] ? dm[1].toLowerCase() : "";
       unit = tag ? unitAtom(tag.charAt(0) === "c" ? "°C" : tag.charAt(0) === "f" ? "°F" : "K") : unitAtom("°");
       uEnd = all[i].end + dm[0].length; ustr = dm[0].trim();
+      /* "1.86 °C kg/mol" is a cryoscopic constant, not a temperature */
+      var cmp = /^\s*[·.*]?\s*(?:kg\s*(?:\/\s*mol|[·.* ]?\s*mol\s*\^?\s*(?:-\s*1|⁻¹))|\/\s*m(?![A-Za-z0-9]))/.exec(text.substring(uEnd));
+      if(cmp){ unit = {dim:[0,1,0,0,1,-1,0], f:scFr("1"), ang:false}; uEnd += cmp[0].length; ustr += cmp[0].replace(/\s+$/, ""); }
     } else {
       var words = [], rr = rest.replace(/^\s+/, ""), wm, off = rest.length - rr.length, w, tot = 0;
       var wrx = /^(\S+)(\s+)?/;
@@ -5833,6 +5836,7 @@ function scAnswerCore(R, c, text){
   if(R.gi.G === "" && !R.gi.sym && c.unused > 0) return null;
   if(/G\s*\*?\s*c|Gc/.test(c.f.eq) && !/orbit|satellite|planet|moon|gravit|earth|sun\b|star\b|mass of/i.test(text)) return null; /* gravitation needs a gravitation word */
   if(/mu\s*\*\s*g/.test(c.f.eq) && !/friction|skid|brak|coefficient|slid|stop|rough|μ/i.test(text)) return null;
+  if(/S-P lag/i.test(c.f.name) && !/earthquake|seism|epicent|[ps][- ]?waves?\b|tremor/i.test(text)) return null; /* earthquake formula needs an earthquake */
   var f = c.f, goalSym = c.goal, grole = SC_R[f.vars[goalSym]], env = {}, readParts = [], oldP = PREC, convLines = [], notes = [];
   var pool = c.poolF, sym, def;
   for(sym in c.as.map){
@@ -5868,7 +5872,9 @@ function scAnswerCore(R, c, text){
   if(vals.length === 2 && dCmp(vals[0], dNeg(vals[1])) === 0 && sol.method === "algebra"){ var pv0 = vals[0].n ? vals[1] : vals[0]; vals = [pv0]; lines.push({k:"note", t:"The negative root only reverses the direction; the magnitude is " + scNumFmt(pv0, 12) + "."}); }
   if(grole.pos && sol.vals.length > vals.length) lines.push({k:"note", t:"A negative " + scRoleName(grole.key) + " is not physical here, so it is dropped."});
   /* inverse trig roots outside sensible range */
-  if(!vals.length){ lines.push({k:"err", t:"No valid value of " + scPretty(goalSym) + " exists for these numbers."}); return {lines:lines}; }
+  var ur = {}, ku;
+  for(ku in c.used) if(c.poolF[ku] && !c.poolF[ku].implicit) ur[ku] = 1;
+  if(!vals.length){ lines.push({k:"err", t:"No valid value of " + scPretty(goalSym) + " exists for these numbers."}); return {lines:lines, usedReal:ur, role:grole.key, formula:f.name, twoBody:f.order.some(function(k){ return /[12]$/.test(f.vars[k]); })}; }
   if(grole.key === "force" && vals.length === 1 && vals[0].n && /\b(?:stop\w*|brak\w*|decelerat\w*|rebound\w*|bounc\w*|hit back|crash\w*|impact|crumpl\w*)\b/.test(R.low)){ vals = [dNeg(vals[0])]; lines.push({k:"note", t:"The force comes out negative because it acts against the motion; its magnitude is shown."}); }
   vals.forEach(function(v, idx){
     var sv = scShowVal(grole, v), label = scPretty(goalSym) + (vals.length > 1 ? " (" + (idx + 1) + ")" : "");
@@ -5887,9 +5893,7 @@ function scAnswerCore(R, c, text){
   }
   if(alts.length) lines.push({k:"note", t:"Another formula that could also fit your wording: " + alts.join("; ") + ". Rephrase or give symbols (e.g. “find F”) if you meant that one."});
   var ans = vals[0];
-  var ur = {}, ku;
-  for(ku in c.used) if(c.poolF[ku] && !c.poolF[ku].implicit) ur[ku] = 1;
-  return {lines:lines, goal:goalSym, value:ans, role:grole.key, formula:f.name, usedReal:ur, nReal:R.pool.length};
+  return {lines:lines, goal:goalSym, value:ans, role:grole.key, formula:f.name, usedReal:ur, nReal:R.pool.length, twoBody:f.order.some(function(k){ return /[12]$/.test(f.vars[k]); })};
 }
 
 /* ===== graph tool for the Solve tab ===== */
@@ -10207,7 +10211,7 @@ function ecNoChem(t){
 function ecAfter(o){
   var t = o.t, low = o.low, out = {lines:[], conc:false, pot:false, why:""}, m, k;
   function no(w){ out.why = w; return out; }
-  if(!o.sym || !o.z || !(o.moles > 0)) return no("the amount of metal deposited was not worked out");
+  if(!o.sym || !o.z) return no("the metal ion was not identified");
   var el = o.sym, metal = EC_M[el][0];
   if(new RegExp("\\b" + metal + "\\s+(?:anode|electrodes)\\b|\\b" + el + "\\s+(?:anode|electrodes)\\b|anode\\s+(?:is\\s+)?(?:made\\s+of\\s+)?" + metal).test(low)) return no("with a " + metal + " anode the metal dissolves again, so this method does not apply");
   var water = /\binert\b|graphite|platinum|carbon\s+electrodes|o2\s*(?:\(g\))?[^;\n]{0,60}h2o|h2o[^;\n]{0,60}o2\s*(?:\(g\))?/.test(low);
@@ -10215,18 +10219,30 @@ function ecAfter(o){
   if(!/so4|no3|sul(?:ph|f)ate|nitrate/.test(low) || /cl2|chloride|bromide|iodide/.test(low)) return no("only sulphate and nitrate solutions are handled");
   if(new RegExp(el + "2\\s*\\(?(?:so4|SO4)").test(t)) return no("this salt has two metal ions per formula unit, which is not handled");
   function uniq(re){ var a = [], x; while((x = re.exec(t))){ var v = parseFloat(x[1]); if(!a.some(function(q){ return q[0] === v && q[1] === x[2]; })) a.push([v, x[2]]); } return a; }
+  /* a final concentration stated in the question ("post-electrolysis [Cu2+] = 0.3284 M") */
+  var fm = new RegExp("(?:post[- ]?electrolysis|final|remaining|after\\s+(?:the\\s+)?electrolysis)[^=\\n]{0,40}?=\\s*(\\d*\\.?\\d+)\\s*(?:M(?![\\w])|mol\\s*\\/\\s*(?:L|dm\\^?3))", "i").exec(t)
+    || new RegExp("\\[[^\\]]{1,8}\\]\\s*=\\s*(\\d*\\.?\\d+)\\s*M(?![\\w])[^.?;\\n]{0,20}(?:after|at the end)", "i").exec(t);
+  var given = fm ? parseFloat(fm[1]) : null; if(fm) t = t.slice(0, fm.index) + " " + t.slice(fm.index + fm[0].length);
   var C = uniq(/(\d*\.?\d+)\s*(M(?![\w])|mol\s*\/\s*(?:L|l|dm\^?3)|mol\s*(?:L|dm)\s*\^?-\s*[13]|[Mm]olar(?!\s+(?:mass|volume)))/g);
   var V = uniq(/(\d*\.?\d+)\s*(mL|ml|cm\^?3|L(?![\w])|[Ll]itres?|[Ll]iters?|dm\^?3)(?![\w\/])/g);
   if(C.length !== 1) return no(C.length ? "more than one concentration is given" : "the starting concentration is not given");
   if(V.length !== 1) return no(V.length ? "more than one volume is given" : "the volume of solution is not given");
   var c0 = C[0][0], vol = /^(?:mL|ml|cm)/.test(V[0][1]) ? V[0][0] / 1000 : V[0][0];
   if(!(c0 > 0) || !(vol > 0)) return no("the concentration or volume is zero");
-  var c1 = c0 - o.moles / vol, ion = ecIon(el);
+  var ion = ecIon(el), have = o.moles > 0;
   out.n0 = c0 * vol;
+  if(!have && given === null) return no("the amount of metal deposited was not worked out and no final concentration is given");
+  var c1 = have ? c0 - o.moles / vol : given;
+  if(have){
   out.lines.push({k:"step", t:"Starting moles of " + ion + " = " + c0 + " × " + ecF(vol) + " = " + ecF(c0 * vol) + " mol;  removed = " + ecF(o.moles) + " mol  (volume taken as constant)"});
   if(c1 <= 0){ out.lines.push({k:"err", t:"That charge would remove more " + ion + " than the solution holds, so it runs out before the time ends" + (o.Ar ? ": at most " + ecF(c0 * vol * o.Ar) + " g can deposit, not the mass shown above" : "") + ". Check the question's figures."}); out.conc = true; return no("the metal ions run out"); }
   out.lines.push({k:"ans", t:"Final [" + ion + "] = " + c0 + " − " + ecF(o.moles / vol) + " = " + ecF(c1) + " mol/dm³"}); out.conc = true;
-
+    if(given !== null && Math.abs(given - c1) > 0.005 * c1) out.lines.push({k:"note", t:"The question states a final concentration of " + given + " mol/dm³, but its current, time and efficiency give " + ecF(c1) + ". The potential below uses the stated value."});
+    if(given !== null) c1 = given;
+  } else {
+    out.lines.push({k:"step", t:"Final [" + ion + "] = " + given + " mol/dm³ (as stated in the question)"}); out.conc = true;
+  }
+  if(o.noPot) return out;
   /* potentials: the question's E° values where it gives them */
   var ec = null, ea = null, re = /E\s*(?:°|\^o|\^0|o|0|\^)?\s*(?:\([^)]{0,30}\))?\s*=\s*([+\-]?\s*\d*\.?\d+)\s*V/g;
   while((m = re.exec(t))){ var before = t.slice(Math.max(0, m.index - 70), m.index), val = parseFloat(m[1].replace(/\s/g, ""));
@@ -10246,7 +10262,7 @@ function ecAfter(o){
   var Rg = (m = /\bR\s*=\s*(8\.\d+)/.exec(t)) ? parseFloat(m[1]) : 8.314;
   var pO = 1, pNote = "O₂ at 1 atm (assumed)";
   if((m = /p\s*\(?\s*O2\s*\)?\s*=\s*(\d*\.?\d+)\s*(atm|bar|kPa)/i.exec(t) || /partial\s+pressure\s+of\s+(?:O2|oxygen)[^0-9]{0,40}(\d*\.?\d+)\s*(atm|bar|kPa)/i.exec(t))){ var u = m[2].toLowerCase(); pO = parseFloat(m[1]) / (u === "kpa" ? 100 : 1); pNote = "p(O₂) = " + m[1] + " " + m[2]; }
-  var made = o.z * o.moles / vol, h = pH === null ? made : (buf ? Math.pow(10, -pH) : Math.pow(10, -pH) + made), RTF = Rg * T / o.F;
+  var made = have ? o.z * o.moles / vol : o.z * (c0 - c1), h = pH === null ? made : (buf ? Math.pow(10, -pH) : Math.pow(10, -pH) + made), RTF = Rg * T / o.F;
   var Ec = ec + RTF / o.z * Math.log(c1), Ea = ea + RTF / 4 * Math.log(pO * Math.pow(h, 4));
   if(src.length) out.lines.push({k:"note", t:"Table values used because the question gave none: " + src.join(", ") + "."});
   out.lines.push({k:"step", t:pH !== null && buf ? "The solution is buffered, so [H⁺] stays at 10^(−" + pH + ") = " + ecF(h) + " mol/dm³" : "Anode: 2H₂O → O₂ + 4H⁺ + 4e⁻, so [H⁺] = " + (pH === null ? "" : "10^(−" + pH + ") + ") + o.z + " × " + ecF(o.moles) + " / " + ecF(vol) + " = " + ecF(h) + " mol/dm³" + (pH === null ? "  (starting [H⁺] neglected)" : "")});
@@ -10280,13 +10296,18 @@ function ecFaraday(text){
   var tre = /(\d*\.?\d+)\s*([Hh]ours?|HOURS?|[Hh]rs?|HRS?|[Mm]inutes?|[Mm]ins?|MINS?|[Ss]econds?|[Ss]ecs?|h|s)(?![\w^+(])/g; while((m = tre.exec(tt0))){ if(/^s$/.test(m[2]) && /t\.?$/.test(tt0.slice(0, m.index))) continue; var u = m[2].toLowerCase().charAt(0); secs += parseFloat(m[1]) * (u === "h" ? 3600 : (u === "m" ? 60 : 1)); tparts.push(m[1] + " " + m[2]); haveT = true; }
   if((m = /(\d*\.?\d+)\s*(?:C\b|coulombs?)/.exec(t))) Q = parseFloat(m[1]);
   if((m = /(\d*\.?\d+)\s*(mg|kg|g\b|grams?)(?!\s*\/)/.exec(t))) mass = parseFloat(m[1]) * (m[2] === "mg" ? 0.001 : (m[2] === "kg" ? 1000 : 1));
-  if(Q === null && I === null && mass === null) return null;
+  if(Q === null && I === null && mass === null && !(/electroly/.test(low) && /nernst|exhaust|deplet/.test(low))) return null;
   /* which substance? */
   var low0 = low; var sym = ArSym, k; if(!sym){ var bm = /\b(gold|silver|copper|zinc|nickel|aluminium|aluminum|chromium|lead|iron|tin|magnesium|calcium|sodium|potassium)\b/.exec(low); if(bm) sym = ecSym(bm[1]); }
   if(!sym && (bm = /\b(Cu|Ag|Au|Zn|Ni|Al|Cr|Pb|Fe|Mg)\s*[23]?\+/.exec(t))) sym = bm[1];
   var metalMass = /\bwhat\s+(?:is\s+the\s+)?mass\b|\bmass\s+of\s+[a-z]+\s+(?:metal\s+)?(?:that\s+is\s+|is\s+)?(?:deposited|liberated|produced|formed|plated)|(?:find|calculate|determine)\s+(?:the\s+)?mass\b|how much\s+(?!time|current|charge)[a-z]+\s+is\s+(?:deposited|liberated|produced)|\bmass\s+deposited\b/.test(low) && !/(?:find|calculate|determine|what is)[^.?;]{0,30}(?:relative atomic|atomic (?:mass|weight)|molar mass)/.test(low);
-  var gas = null, wantGas = /(?:volume|moles?|amount)\s+of\s+(?:the\s+)?(?:oxygen|chlorine|hydrogen|gas|o2|cl2|h2)\b|volume[^.?;]{0,40}(?:gas|anode|cathode)|gas\s+(?:produced|evolved|liberated)|(?:oxygen|chlorine|hydrogen)\s+(?:gas\s+)?(?:produced|evolved|liberated)/.test(low);
-  if(wantGas || (/\b(?:volume|gas)\b/.test(low) && !metalMass)){
+  var askE = /nernst|\be_?\s*(?:cathode|anode|cell)\b|(?:find|calculate|determine|what is)[^.?;]{0,40}(?:cell potential|cell voltage|e\.?m\.?f|decomposition voltage)/.test(low);
+  var askX = /exhaust|deplet|all[^.?;]{0,30}(?:cu|copper|ag|silver|ni|nickel|zn|zinc|metal)[^.?;]{0,20}(?:removed|deposited)/.test(low);
+  if(sym && (askE || askX)) metalMass = true; /* these are about the metal at the cathode, whether or not its mass is asked */
+  /* "ignore volume changes" and "volume of solution" do not ask for a gas volume */
+  var lowG = low.replace(/(?:ignor|neglect)\w*[^.;()\n]{0,30}volume[^.;()\n]{0,20}|volume\s+(?:changes?|of\s+(?:the\s+)?(?:solution|electrolyte))/g, " ");
+  var gas = null, wantGas = /(?:volume|moles?|amount)\s+of\s+(?:the\s+)?(?:oxygen|chlorine|hydrogen|gas|o2|cl2|h2)\b|volume[^.?;]{0,40}(?:gas|anode|cathode)|gas\s+(?:produced|evolved|liberated)|(?:oxygen|chlorine|hydrogen)\s+(?:gas\s+)?(?:produced|evolved|liberated)/.test(lowG);
+  if(wantGas || (/\b(?:volume|gas)\b/.test(lowG) && !metalMass)){
     var acidOrWater = /h2so4|sul(?:ph|f)uric|acidified water|electrolysis of water|sodium hydroxide|naoh/.test(low);
     if(/oxygen/.test(low) || (/anode/.test(low) && (acidOrWater || /cuso4|copper[^.]*sul/.test(low)))) gas = ["O₂", 4, "oxygen"];
     else if(/chlorine/.test(low) || (/anode/.test(low) && /brine|chloride|nacl/.test(low))) gas = ["Cl₂", 2, "chlorine"];
@@ -10313,11 +10334,9 @@ function ecFaraday(text){
   function rest(){
     var miss = [];
     var askC = /(?:final|remaining|new)\s+(?:\[|concentration)|concentration\s+of[^.?;]{0,40}(?:after|remain|end)|final\s+molarity/.test(low0);
-    var askE = /nernst|(?:find|calculate|determine|what is)[^.?;]{0,40}(?:cell potential|cell voltage|e\.?m\.?f|e\s*cell|decomposition voltage)/.test(low0);
-    var askX = /completely\s+(?:exhausted|depleted|removed|consumed|deposited)|(?:is|are|been)\s+exhausted|until[^.?;]{0,60}(?:exhaust|deplet)/.test(low0);
     if(askC || askE || askX){
       var mol = wantI ? (mass !== null && Ar ? mass / Ar : null) : (Qd !== null && z ? Qd / (z * F) : null);
-      var af = ecAfter({t:t, low:low0, sym:sym, z:z, moles:mol, F:F, Ar:Ar});
+      var af = ecAfter({noPot:askX && !askE && !askC, t:t, low:low0, sym:sym, z:z, moles:mol, F:F, Ar:Ar});
       /* the concentration lines are shown when asked for, or as the working that the potential needs */
       L = L.concat(af.lines);
       if(askC && !af.conc) miss.push("the final ion concentration" + (af.why ? " (" + af.why + ")" : ""));
@@ -10325,7 +10344,7 @@ function ecFaraday(text){
       if(askX){
         if(af.n0 && z){
           L.push({k:"step", t:"Limiting case: all " + ecF(af.n0) + " mol of " + ecIon(sym) + " deposited, at " + ecF(eff * 100) + " % efficiency"});
-          L.push({k:"ans", t:"Total charge needed = n × " + z + " × F / efficiency = " + ecF(af.n0) + " × " + z + " × " + F + " / " + eff + " = " + ecF(af.n0 * z * F / eff) + " C"});
+          L.push({k:"ans", t:"Total charge needed = n × " + z + " × F / efficiency = " + ecF(af.n0) + " × " + z + " × " + F + " / " + eff + " = " + String(Math.round(af.n0 * z * F / eff)) + " C"});
           if(/which|what[^.?;]{0,30}(?:process|reaction)|next|dominat/.test(low0)){
             if(EC_M[sym][3] > 0){ var ph = /\bph\s*(?:=|of|is|at)?\s*(\d+(?:\.\d+)?)/.exec(low0);
               L.push({k:"ans", t:"Next, hydrogen evolution takes over at the cathode: 2H⁺ + 2e⁻ → H₂ (in neutral solution: 2H₂O + 2e⁻ → H₂ + 2OH⁻)" + (ph && /buffer/.test(low0) ? ".  At pH " + ph[1] + " and p(H₂) = 1 bar, E = −0.0592 × " + ph[1] + " = " + ecF(-0.05916 * parseFloat(ph[1])) + " V" : "")}); }
@@ -10365,7 +10384,7 @@ function ecFaraday(text){
   if(mass !== null && (wantT || Q === null) && I !== null){ var tt = mass * z * F / (Ar * I * eff); L.push({k:"step", t:"Time for " + mass + " g at " + I + " A:  t = m × n × F / (M × I) = " + mass + " × " + z + " × " + F + " / (" + Ar + " × " + I + (effTxt !== null ? " × " + eff : "") + ")"}); L.push({k:"ans", t:"Time = " + ecF(tt) + " s = " + ecF(tt / 60) + " minutes"});
     if(zNote && sym === "Au") L.push({k:"note", t:"With Au⁺ (n = 1) the time would be " + ecF(tt / 3) + " s."}); did = true; }
   if(mass !== null && wantI && t_){ var Ic = mass * z * F / (Ar * t_ * eff); L.push({k:"ans", t:"Current = m × n × F / (M × t" + (effTxt !== null ? " × efficiency" : "") + ") = " + ecF(Ic) + " A"}); did = true; }
-  if(!did && !gas) return null;
+  if(!did && !gas && !(sym && (askE || askX))) return null;
   rest();
   return {lines:L};
 }
@@ -10970,6 +10989,11 @@ function ntCallForm(text){
   return "integrate(" + parts[0] + ")" + (v && v !== "x" ? " for " + v : "") + " from " + bound(a) + " to " + bound(b);
 }
 function solvePipeline(text){
+  var clean = scClean(text), r = scRoute(clean);
+  if(r && r.lines) r.lines = scCoverage(clean, r.lines);
+  return r;
+}
+function scRoute(text){
   var rawText = String(text);
   text = String(text).replace(/(\d)ℯ/g, "$1*e").replace(/ℯ/g, "e");
   text = ntCallForm(text);
@@ -10981,7 +11005,9 @@ function solvePipeline(text){
   try{ r = scChemMulti(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   try{ r = scHorizontal(text) || scOrifice(text) || scReservoir(text) || scPipe(text) || scChase(text) || scBraking(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
   var multiNum = null; try{ multiNum = tbSplitQuestions(text); }catch(e){}
-  try{ r = multiNum ? null : scSchool(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines};
+  try{ r = multiNum ? null : scSchool(text); }catch(e){ r = null; }
+  if(ok(r) && scIsProse(rawText)){ var lost = []; try{ lost = scDropped(text, scSchool); }catch(e){} if(lost.length) r = scUnsupportedWords("the method that matched does not use the value " + lost.join(", ") + " from your question, so I have not used it."); }
+  if(ok(r)) return {lines:r.lines};
   if(!multiNum && cmComplex(text)) return cmUnsupported("it combines several substances or stages that I cannot solve together.");
   if(!multiNum && scMultiBody(text)) return scUnsupportedWords("it has more than one moving body or stage (for example a reaction time followed by braking).");
   try{ r = scScience(text); }catch(e){ r = null; } if(ok(r)) return {lines:r.lines, consts:r.consts};
@@ -11009,7 +11035,7 @@ function solvePipeline(text){
   if(ok(h2)) return {lines:h2.lines};
   var gr = null; try{ gr = scGraphT(text, 12) || scGraph(text, 12); }catch(ge){ gr = [{k:"err", t:ge && ge.message ? ge.message : "Graph error"}]; } if(gr) return {lines:gr.lines || gr, plot:gr.plot || null};
   if(scListedParts(rawText) && scIsProse(rawText)) return scUniformParts(rawText) || scUnsupportedWords("it asks several linked questions and I have no solver for this whole setup.");
-  var sc = null; if(!/^\s*[A-Za-z_][\w₀-₉]*\s*(?:=|≔)/m.test(text)){ try{ sc = scAnswer(scDecor(text)); }catch(se){ sc = null; } }
+  var sc = null; if(!/^\s*[A-Za-z_][\w₀-₉]*\s*(?:=|≔)/m.test(text)){ try{ sc = scAccepted(scDecor(text), rawText); }catch(se){ sc = null; } }
   if(ok(sc)) return {lines:sc.lines, ans:sc.value};
   var pfl = null; try{ pfl = scProseFail(text); }catch(pfe){ pfl = null; } if(pfl) return {lines:pfl};
   return null;
@@ -12531,6 +12557,47 @@ function s5Balance(lhs, rhs){ /* integer nullspace by rational elimination */
   var f = free[0], x = new Array(n).fill(0), num = new Array(n).fill(0), den = new Array(n).fill(1); /* x_f = 1 */ x[f] = 1; var L = 1; for(i = 0; i < piv.length; i++){ var row = M[i], pc = piv[i]; /* row[pc]*x_pc + row[f]*x_f = 0 */ num[pc] = -row[f]; den[pc] = row[pc]; if(den[pc] < 0){ den[pc] = -den[pc]; num[pc] = -num[pc]; } var g2 = gcd(num[pc], den[pc]) || 1; num[pc] /= g2; den[pc] /= g2; L = L * den[pc] / gcd(L, den[pc]); } num[f] = 1; den[f] = 1; var co = num.map(function(v, k){ return v * (L / den[k]); }); var gg2 = co.reduce(function(a, b){ return gcd(a, b); }, 0); co = co.map(function(v){ return v / gg2; }); if(co.some(function(v){ return v <= 0; })) return {rank:n - 1, free:1, neg:true}; return {co:co, sp:sp};
 }
 function s5Inv(a, m){ var t = 0, nt = 1, r = m, nr = a % m, q, tmp; while(nr !== 0){ q = Math.floor(r / nr); tmp = t - q * nt; t = nt; nt = tmp; tmp = r - q * nr; r = nr; nr = tmp; } if(r > 1) return null; return t < 0 ? t + m : t; }
+/* ===== shared question reader: every solver gets the same cleaned text, whatever way it was typed or pasted ===== */
+function scClean(text){
+  var t = String(text).replace(/\r\n?/g, "\n").replace(/[\u00a0\u2007\u2009\u202f\t]/g, " ").replace(/ {2,}/g, " ").replace(/ +\n/g, "\n").replace(/\n +/g, "\n");
+  t = t.replace(/(\d) ?(?:kilomet(?:re|er)s? per hour)\b/gi, "$1 km/h").replace(/(\d) ?(?:met(?:re|er)s? per second squared)\b/gi, "$1 m/s^2").replace(/(\d) ?(?:met(?:re|er)s? per second)\b/gi, "$1 m/s")
+    .replace(/(\d) ?(?:met(?:re|er)s?)\b/g, "$1 m").replace(/(\d) ?seconds\b/g, "$1 s").replace(/(\d) ?(?:amperes?)\b/g, "$1 A");
+  /* a paragraph pasted twice must not count as two sets of data */
+  var seen = {}, lines = t.split("\n");
+  return lines.filter(function(l){ var k = l.replace(/^\s*(?:\d{1,2}[.)]|\([a-h]\))\s*/, "").trim(); if((k.match(/[A-Za-z]{2,}/g) || []).length < 8) return true; if(seen[k]) return false; return seen[k] = true; }).join("\n");
+}
+/* sentences sorted into what is given and what is asked, by their wording rather than by headings or line breaks */
+function scParts(text){
+  var t = String(text).replace(/(^|\n|[.?!:]\s)\s*(?:\d{1,2}[.)]|\([a-h]\))\s+(?=[A-Z])/g, "$1\n").replace(/(^|\n)\s*questions?\s*:?/gi, "$1\n").replace(/([.?!])\s+(?=[A-Z(])/g, "$1\n").replace(/\bquestions\s*:/gi, "\n");
+  var given = [], asks = [];
+  t.split("\n").forEach(function(s){
+    s = s.trim(); if(!s) return;
+    var body = s.replace(/^[A-Z][^:.?!=]{0,60}:\s*/, "");
+    if(/\?\s*$/.test(s) || /^(?:if so,?\s*|then,?\s*|hence,?\s*)?(?:calculate|find|determine|compute|what|how|does|do|is|will|convert|state|which|at what|show|give|estimate|work out)\b/i.test(body) || /,\s*(?:what|how|which)\b[^.]*\?/i.test(s)) asks.push(s); else given.push(s);
+  });
+  return {given:given.join(" "), asks:asks};
+}
+/* the last check on every word-problem answer: a part that was asked and not answered is named, never silently dropped */
+var SC_TOPICS = [
+  [/head loss/i, /head loss|h_f/i], [/flow rate|discharge(?! velocity)/i, /flow rate|m³\/s|\bQ\b|discharge/i], [/potential|voltage|e_?cell|e\.?m\.?f/i, /potential|voltage|\bV\b/i],
+  [/charge(?!d)|coulombs/i, /charge|\d ?C\b/i], [/pressure/i, /pressure|\d ?(?:k|M)?Pa\b|\batm\b|mmHg/i], [/velocity|speed/i, /velocity|speed|m\/s|\bv[₁₂]? ?=/i],
+  [/distance|position|how far|height/i, /distance|position|height|\d ?(?:k|c)?m\b/i], [/\btime\b|how long|when\b/i, /time|\bt ?=|\d ?s\b|second|hour|minute/i],
+  [/\bmoles?\b/i, /mol/i], [/\bmass\b/i, /mass|\d ?k?g\b/i], [/\bvolume\b/i, /volume|\d ?(?:mL|L\b|dm³|cm³|m³)/i], [/concentration|molarity/i, /concentration|mol\/dm|\[|\d ?M\b/i],
+  [/temperature/i, /temperature|\d ?K\b|°C/], [/acceleration/i, /acceleration|m\/s\^?2|m\/s²/i], [/\bforce\b/i, /force|\d ?k?N\b/i], [/\benergy\b|\bwork done\b/i, /energy|work|\d ?k?J\b/i],
+  [/which[^?]*(?:reaction|process)|reaction (?:becomes|dominates)/i, /→|evolution|reaction/i], [/percent/i, /%|percent/i]];
+function scCoverage(text, lines){
+  if(!lines || !lines.length || !scIsProse(text) || lines.some(function(l){ return l.k === "err" && /Unsupported/.test(String(l.t)); })) return lines;
+  var P = scParts(text); if(P.asks.length < 2) return lines;
+  var said = lines.filter(function(l){ return l.k === "ans" || l.k === "note" && /^Not computed/.test(String(l.t)) || l.k === "err"; }).map(function(l){ return String(l.t); }).join("\n");
+  if(!lines.some(function(l){ return l.k === "ans"; })) return lines;
+  var miss = P.asks.filter(function(q){
+    var s = q.replace(/^[A-Z][^:.?!=]{0,60}:\s*/, "").replace(/reaction time|at t ?= ?[\d.]+ ?s|at [\d.]+ ?°C/gi, " "), first = null, at = 1e9;
+    SC_TOPICS.forEach(function(tp){ var m = tp[0].exec(s); if(m && m.index < at){ at = m.index; first = tp; } });
+    return first && !first[1].test(said);
+  });
+  return miss.length ? lines.concat(miss.map(function(q){ return {k:"err", t:"Not computed: " + q}; })) : lines;
+}
+
 /* ===== multi-step chemistry: these run BEFORE any single-species mole conversion ===== */
 var CM_METAL = {Li:["lithium",6.94,1], Na:["sodium",22.990,1], K:["potassium",39.098,1], Mg:["magnesium",24.305,2], Ca:["calcium",40.078,2], Al:["aluminium",26.982,3], Zn:["zinc",65.38,2], Fe:["iron",55.845,2], Ni:["nickel",58.693,2], Sn:["tin",118.71,2]};
 var CM_ATM = {atm:1, mmhg:1 / 760, torr:1 / 760, kpa:1 / 101.325, pa:1 / 101325, bar:1 / 1.01325};
@@ -12673,6 +12740,7 @@ function scDecor(text){
   for(i = 0; i < lines.length; i++){ var m = /^\s*(\d{1,2})[.)](?:\s+(?=\D)|\s*$)/.exec(lines[i]); if(m) nums.push(+m[1]); }
   var listed = nums.length >= 2 && nums[1] === nums[0] + 1 || /^\s*(?:questions?|tasks?|required)\s*:/im.test(text);
   return lines.map(function(l){
+    l = l.replace(/^\s*(?:question|q|problem|exercise)\s*\d{1,3}\b\s*[:.)\-]?\s*/i, "");
     if(/^\s*(?:questions?|tasks?|parts?|required|data|given)\s*:\s*$/i.test(l) || /^[^=0-9]*&[^=0-9]*:\s*$/.test(l)) return "";
     if(listed) l = l.replace(/^\s*\d{1,2}[.)](?:\s+(?=\D)|\s*$)/, "");
     var cut = l.replace(/\(([^()=]*)\)/g, function(all, inner){ return (inner.match(/\b[A-Za-z]{3,}\b/g) || []).length >= 3 ? "" : all; });
@@ -12686,13 +12754,66 @@ function scUniformParts(text){
   for(i = 0; i < lines.length; i++){ m = /^\s*\d{1,2}[.)]\s+(.+)$/.exec(lines[i]); if(m) parts.push(m[1]); else if(!parts.length) intro.push(lines[i]); }
   var setup = scDecor(intro.join(" "));
   if(!/accelerat|decelerat|from rest/i.test(setup) || /thrown|project|dropped|falls?\b|rolls?|off\s+a|incline|then\b/i.test(setup)) return null;
-  var out = [];
+  var out = [], everUsed = {};
   for(i = 0; i < parts.length; i++){
     var r = null; try{ r = scAnswer(setup + " " + parts[i]); }catch(e){}
     if(!r || !r.lines.some(function(l){ return l.k === "head" && /^Kinematics/.test(l.t); })) return null;
+    scUnused(setup + " " + parts[i], r).used.forEach(function(k){ everUsed[k] = 1; });
     out.push({k:"head", t:"Part " + (i + 1) + ":  " + parts[i]}); out = out.concat(r.lines);
   }
+  /* every value in the shared set-up has to matter to at least one part */
+  if(scGivens(setup).some(function(v){ return !everUsed[v.raw + " " + v.ustr] && !scMassLike(v); })) return null;
   return {lines:out};
+}
+/* ===== acceptance check for the general formula matcher =====
+   A keyword match is only a guess. It is accepted for a worded question when the formula chain actually used the values
+   that were given; a value the physics cannot depend on is named; anything else means the wrong formula was picked. */
+function scGivens(text){ scInit(); return scExtract(normQ(String(text).replace(/[−–]/g, "-").replace(/\s+/g, " "))).filter(function(v){ return v.unit; }); }
+function scDimIs(v, d){ return v.unit.dim.join(",") === d; }
+function scMassLike(v){ return scDimIs(v, "0,1,0,0,0,0,0"); }
+function scUnused(text, res){
+  var R = scSolveText(text, {}), u = res.usedReal || {}, out = {list:[], used:[]};
+  R.pool.forEach(function(v, i){ if(!v.unit && !/(?:coefficient|efficiency|factor|ratio|index)[^.,;?\d]{0,30}$/.test(v.ctxB)) return; if(u[i] || v.ignorable) out.used.push(v.raw + " " + v.ustr); else out.list.push(v); });
+  return out;
+}
+function scHarmless(v, res, text){
+  if(scMassLike(v)) return /^(?:acceleration|speed|speed_i|speed_f|time|distance|height)$/.test(res.role) && /frictionless|smooth|no friction|friction (?:is )?(?:negligible|ignored|neglected)|dropped|free[- ]fall|thrown/i.test(text);
+  if(scDimIs(v, "0,0,1,0,0,0,0")) return res.role === "force" && /F\s*=\s*m|Newton/i.test(res.formula + " " + (res.lines[0] && res.lines[0].t));
+  if(scDimIs(v, "0,1,0,0,0,-1,0")) return /heat/i.test(res.formula);
+  return false;
+}
+/* several inputs with the same unit can be swapped freely, so the question has to say which is which */
+function scUnnamed(text, res){
+  var f = SC_F.filter(function(x){ return x.name === res.formula; })[0]; if(!f || f.kw.test(String(text).toLowerCase())) return false;
+  var R = scSolveText(text, {}), c = R.cands.filter(function(x){ return x.f === f; })[0]; if(!c) return false;
+  var byDim = {}, sym; for(sym in c.as.map){ var v = c.poolF[c.as.map[sym]]; if(v.implicit || !v.unit) continue; var role = SC_R[f.vars[sym]], k = v.unit.dim.join(","); (byDim[k] = byDim[k] || []).push(scKw(role, v) >= 1.5 || v.label === sym); }
+  return Object.keys(byDim).some(function(k){ return byDim[k].length >= 3 && byDim[k].indexOf(false) >= 0; });
+}
+/* For pattern solvers: change one measured value and solve again. If the answers do not move, the solver never used it. */
+var SC_MEASURE = /(^|[^A-Za-z0-9._^])(\d+(?:\.\d+)?)(?=\s*(?:(?:mm|cm|km|m|mg|g|kg|mL|L|ms|s|min|h|hours?|minutes?|seconds?|days?|years?|K|atm|kPa|Pa|mol|M|kN|N|kJ|J|kW|W|V|A|litres?|metres?)(?![A-Za-z])|°\s*C|%))/g;
+function scDropped(text, run){
+  var src = String(text), vals = src.match(SC_MEASURE) || [], lost = [], i;
+  function ans(r){ return r && r.lines ? r.lines.filter(function(l){ return l.k === "ans"; }).map(function(l){ return l.t; }).join("|") : "(none)"; }
+  if(!vals.length || vals.length > 12) return lost;
+  var base = ans(run(src));
+  for(i = 0; i < vals.length; i++){
+    var n = -1, was = "", changed = src.replace(SC_MEASURE, function(all, pre, num){ n++; if(n !== i) return all; was = num; return pre + String(+(parseFloat(num) * 1.37 + 0.11).toFixed(4)); });
+    var other = null; try{ other = ans(run(changed)); }catch(e){ other = "(error)"; }
+    if(other === base) lost.push(was);
+  }
+  return lost;
+}
+function scAccepted(text, raw){
+  var res = scAnswer(text); if(!res || !res.formula || !scIsProse(raw)) return res;
+  var head = String(res.formula || "formula"), extra = scUnused(text, res).list;
+  var two = /\b(ball|car|train|stone|particle|body|trolley|truck|object|runner|cyclist)\s*(?:A|1)\b[\s\S]*\b\1\s*(?:B|2)\b/i.test(raw) || /\b(?:another|the second|a second)\s+(?:ball|car|train|stone|particle|body|trolley|truck|object|runner|cyclist)\b/i.test(raw);
+  if(two && !res.twoBody) return scUnsupportedWords("it describes two separate bodies, and the nearest formula (" + head + ") is for one.");
+  var bad = extra.filter(function(v){ return !scHarmless(v, res, raw); });
+  if(res.value === undefined) return scUnsupportedWords("the nearest formula (" + head + ") has no valid solution for these values, so a sign or a stage of the motion is probably missing.");
+  if(scUnnamed(text, res)) return scUnsupportedWords("the nearest formula (" + head + ") needs several values of the same kind and your question does not say which is which, so I have not used it.");
+  if(bad.length) return scUnsupportedWords("the nearest formula (" + head + ") would ignore " + bad.map(function(v){ return v.raw + " " + v.ustr; }).join(", ") + ", so it is probably the wrong one and I have not used it.");
+  if(extra.length) res.lines.push({k:"note", t:"Not needed for this answer: " + extra.map(function(v){ return v.raw + " " + v.ustr; }).join(", ") + "."});
+  return res;
 }
 function scIsProse(text){ var w = String(text).replace(/\b(?:sqrt|sinh?|cosh?|tanh?|asin|acos|atan|log|exp|abs|solve|find|integrate|derivative|limit|where|and|given)\b/gi, " ").match(/\b[A-Za-z]{3,}\b/g) || []; return w.length >= 6; }
 /* two or more moving bodies, or several phases of motion: one flat set of u, v, a, t, s would mix them up */
@@ -12704,6 +12825,7 @@ function scMultiBody(text){
 function scUnsupportedWords(why){ return {lines:[{k:"head", t:"Word problem"}, {k:"err", t:"Unsupported multi-step word problem" + (why ? ": " + why : ".")}, {k:"note", t:"I have not mixed its numbers into one formula. Ask one step at a time (one object, one stage), or type the equations with symbols, for example  s = u*t + 0.5*a*t^2, u = 20, a = -4.5, t = 2, find s."}]}; }
 /* the general (text) solver used when no domain solver matched */
 function solveTail(text0, seed){
+  text0 = scClean(text0);
   var text = scDecor(text0), prose = scIsProse(text0);
   if(!text.trim()) return scUnsupportedWords("");
   try{ text = solveNorm(wpPre(text)); }catch(ne){}
@@ -12904,7 +13026,7 @@ function scPipe(text){
 /* a second car that starts from rest behind one that reacts, brakes and stops */
 function kSetup(text){ var t = kText(text).replace(/^\s*\d{1,2}[.)]\s+(?=[A-Z])/, ""), m = /\n\s*(?:\d{1,2}[.)]\s*)?questions?\s*:/i.exec(t); return {all:t, setup:m ? t.slice(0, m.index) : t, ask:m ? t.slice(m.index) : ""}; }
 function scChase(text){
-  var P = kSetup(text), s = P.setup.replace(/\bg\s*(?:=|is)\s*\d+(?:\.\d+)?(?:\s*m\/s\^2)?/gi, " ");
+  var R = scParts(kText(text)), P = {setup:R.given, ask:R.asks.join(" ")}, s = P.setup.replace(/\bg\s*(?:=|is)\s*\d+(?:\.\d+)?(?:\s*m\/s\^2)?/gi, " ");
   if(!/behind/i.test(s) || !/reaction time/i.test(s) || !/from rest/i.test(s) || !/brak|decelerat/i.test(s) || /towards|opposite|second car (?:also )?brakes|friction|incline|slope/i.test(s)) return null;
   var got = 0, bad = false;
   function eat(re){ var m = new RegExp(re, "i").exec(s); if(!m) return null; s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); got++; return m; }
