@@ -10207,7 +10207,7 @@ function ecNoChem(t){
 function ecAfter(o){
   var t = o.t, low = o.low, out = {lines:[], conc:false, pot:false, why:""}, m, k;
   function no(w){ out.why = w; return out; }
-  if(!o.sym || !o.z || !(o.moles > 0)) return no("the amount of metal deposited was not worked out");
+  if(!o.sym || !o.z) return no("the metal ion was not identified");
   var el = o.sym, metal = EC_M[el][0];
   if(new RegExp("\\b" + metal + "\\s+(?:anode|electrodes)\\b|\\b" + el + "\\s+(?:anode|electrodes)\\b|anode\\s+(?:is\\s+)?(?:made\\s+of\\s+)?" + metal).test(low)) return no("with a " + metal + " anode the metal dissolves again, so this method does not apply");
   var water = /\binert\b|graphite|platinum|carbon\s+electrodes|o2\s*(?:\(g\))?[^;\n]{0,60}h2o|h2o[^;\n]{0,60}o2\s*(?:\(g\))?/.test(low);
@@ -10215,18 +10215,30 @@ function ecAfter(o){
   if(!/so4|no3|sul(?:ph|f)ate|nitrate/.test(low) || /cl2|chloride|bromide|iodide/.test(low)) return no("only sulphate and nitrate solutions are handled");
   if(new RegExp(el + "2\\s*\\(?(?:so4|SO4)").test(t)) return no("this salt has two metal ions per formula unit, which is not handled");
   function uniq(re){ var a = [], x; while((x = re.exec(t))){ var v = parseFloat(x[1]); if(!a.some(function(q){ return q[0] === v && q[1] === x[2]; })) a.push([v, x[2]]); } return a; }
+  /* a final concentration stated in the question ("post-electrolysis [Cu2+] = 0.3284 M") */
+  var fm = new RegExp("(?:post[- ]?electrolysis|final|remaining|after\\s+(?:the\\s+)?electrolysis)[^=\\n]{0,40}?=\\s*(\\d*\\.?\\d+)\\s*(?:M(?![\\w])|mol\\s*\\/\\s*(?:L|dm\\^?3))", "i").exec(t)
+    || new RegExp("\\[[^\\]]{1,8}\\]\\s*=\\s*(\\d*\\.?\\d+)\\s*M(?![\\w])[^.?;\\n]{0,20}(?:after|at the end)", "i").exec(t);
+  var given = fm ? parseFloat(fm[1]) : null; if(fm) t = t.slice(0, fm.index) + " " + t.slice(fm.index + fm[0].length);
   var C = uniq(/(\d*\.?\d+)\s*(M(?![\w])|mol\s*\/\s*(?:L|l|dm\^?3)|mol\s*(?:L|dm)\s*\^?-\s*[13]|[Mm]olar(?!\s+(?:mass|volume)))/g);
   var V = uniq(/(\d*\.?\d+)\s*(mL|ml|cm\^?3|L(?![\w])|[Ll]itres?|[Ll]iters?|dm\^?3)(?![\w\/])/g);
   if(C.length !== 1) return no(C.length ? "more than one concentration is given" : "the starting concentration is not given");
   if(V.length !== 1) return no(V.length ? "more than one volume is given" : "the volume of solution is not given");
   var c0 = C[0][0], vol = /^(?:mL|ml|cm)/.test(V[0][1]) ? V[0][0] / 1000 : V[0][0];
   if(!(c0 > 0) || !(vol > 0)) return no("the concentration or volume is zero");
-  var c1 = c0 - o.moles / vol, ion = ecIon(el);
+  var ion = ecIon(el), have = o.moles > 0;
   out.n0 = c0 * vol;
+  if(!have && given === null) return no("the amount of metal deposited was not worked out and no final concentration is given");
+  var c1 = have ? c0 - o.moles / vol : given;
+  if(have){
   out.lines.push({k:"step", t:"Starting moles of " + ion + " = " + c0 + " × " + ecF(vol) + " = " + ecF(c0 * vol) + " mol;  removed = " + ecF(o.moles) + " mol  (volume taken as constant)"});
   if(c1 <= 0){ out.lines.push({k:"err", t:"That charge would remove more " + ion + " than the solution holds, so it runs out before the time ends" + (o.Ar ? ": at most " + ecF(c0 * vol * o.Ar) + " g can deposit, not the mass shown above" : "") + ". Check the question's figures."}); out.conc = true; return no("the metal ions run out"); }
   out.lines.push({k:"ans", t:"Final [" + ion + "] = " + c0 + " − " + ecF(o.moles / vol) + " = " + ecF(c1) + " mol/dm³"}); out.conc = true;
-
+    if(given !== null && Math.abs(given - c1) > 0.005 * c1) out.lines.push({k:"note", t:"The question states a final concentration of " + given + " mol/dm³, but its current, time and efficiency give " + ecF(c1) + ". The potential below uses the stated value."});
+    if(given !== null) c1 = given;
+  } else {
+    out.lines.push({k:"step", t:"Final [" + ion + "] = " + given + " mol/dm³ (as stated in the question)"}); out.conc = true;
+  }
+  if(o.noPot) return out;
   /* potentials: the question's E° values where it gives them */
   var ec = null, ea = null, re = /E\s*(?:°|\^o|\^0|o|0|\^)?\s*(?:\([^)]{0,30}\))?\s*=\s*([+\-]?\s*\d*\.?\d+)\s*V/g;
   while((m = re.exec(t))){ var before = t.slice(Math.max(0, m.index - 70), m.index), val = parseFloat(m[1].replace(/\s/g, ""));
@@ -10246,7 +10258,7 @@ function ecAfter(o){
   var Rg = (m = /\bR\s*=\s*(8\.\d+)/.exec(t)) ? parseFloat(m[1]) : 8.314;
   var pO = 1, pNote = "O₂ at 1 atm (assumed)";
   if((m = /p\s*\(?\s*O2\s*\)?\s*=\s*(\d*\.?\d+)\s*(atm|bar|kPa)/i.exec(t) || /partial\s+pressure\s+of\s+(?:O2|oxygen)[^0-9]{0,40}(\d*\.?\d+)\s*(atm|bar|kPa)/i.exec(t))){ var u = m[2].toLowerCase(); pO = parseFloat(m[1]) / (u === "kpa" ? 100 : 1); pNote = "p(O₂) = " + m[1] + " " + m[2]; }
-  var made = o.z * o.moles / vol, h = pH === null ? made : (buf ? Math.pow(10, -pH) : Math.pow(10, -pH) + made), RTF = Rg * T / o.F;
+  var made = have ? o.z * o.moles / vol : o.z * (c0 - c1), h = pH === null ? made : (buf ? Math.pow(10, -pH) : Math.pow(10, -pH) + made), RTF = Rg * T / o.F;
   var Ec = ec + RTF / o.z * Math.log(c1), Ea = ea + RTF / 4 * Math.log(pO * Math.pow(h, 4));
   if(src.length) out.lines.push({k:"note", t:"Table values used because the question gave none: " + src.join(", ") + "."});
   out.lines.push({k:"step", t:pH !== null && buf ? "The solution is buffered, so [H⁺] stays at 10^(−" + pH + ") = " + ecF(h) + " mol/dm³" : "Anode: 2H₂O → O₂ + 4H⁺ + 4e⁻, so [H⁺] = " + (pH === null ? "" : "10^(−" + pH + ") + ") + o.z + " × " + ecF(o.moles) + " / " + ecF(vol) + " = " + ecF(h) + " mol/dm³" + (pH === null ? "  (starting [H⁺] neglected)" : "")});
@@ -10280,13 +10292,18 @@ function ecFaraday(text){
   var tre = /(\d*\.?\d+)\s*([Hh]ours?|HOURS?|[Hh]rs?|HRS?|[Mm]inutes?|[Mm]ins?|MINS?|[Ss]econds?|[Ss]ecs?|h|s)(?![\w^+(])/g; while((m = tre.exec(tt0))){ if(/^s$/.test(m[2]) && /t\.?$/.test(tt0.slice(0, m.index))) continue; var u = m[2].toLowerCase().charAt(0); secs += parseFloat(m[1]) * (u === "h" ? 3600 : (u === "m" ? 60 : 1)); tparts.push(m[1] + " " + m[2]); haveT = true; }
   if((m = /(\d*\.?\d+)\s*(?:C\b|coulombs?)/.exec(t))) Q = parseFloat(m[1]);
   if((m = /(\d*\.?\d+)\s*(mg|kg|g\b|grams?)(?!\s*\/)/.exec(t))) mass = parseFloat(m[1]) * (m[2] === "mg" ? 0.001 : (m[2] === "kg" ? 1000 : 1));
-  if(Q === null && I === null && mass === null) return null;
+  if(Q === null && I === null && mass === null && !(/electroly/.test(low) && /nernst|exhaust|deplet/.test(low))) return null;
   /* which substance? */
   var low0 = low; var sym = ArSym, k; if(!sym){ var bm = /\b(gold|silver|copper|zinc|nickel|aluminium|aluminum|chromium|lead|iron|tin|magnesium|calcium|sodium|potassium)\b/.exec(low); if(bm) sym = ecSym(bm[1]); }
   if(!sym && (bm = /\b(Cu|Ag|Au|Zn|Ni|Al|Cr|Pb|Fe|Mg)\s*[23]?\+/.exec(t))) sym = bm[1];
   var metalMass = /\bwhat\s+(?:is\s+the\s+)?mass\b|\bmass\s+of\s+[a-z]+\s+(?:metal\s+)?(?:that\s+is\s+|is\s+)?(?:deposited|liberated|produced|formed|plated)|(?:find|calculate|determine)\s+(?:the\s+)?mass\b|how much\s+(?!time|current|charge)[a-z]+\s+is\s+(?:deposited|liberated|produced)|\bmass\s+deposited\b/.test(low) && !/(?:find|calculate|determine|what is)[^.?;]{0,30}(?:relative atomic|atomic (?:mass|weight)|molar mass)/.test(low);
-  var gas = null, wantGas = /(?:volume|moles?|amount)\s+of\s+(?:the\s+)?(?:oxygen|chlorine|hydrogen|gas|o2|cl2|h2)\b|volume[^.?;]{0,40}(?:gas|anode|cathode)|gas\s+(?:produced|evolved|liberated)|(?:oxygen|chlorine|hydrogen)\s+(?:gas\s+)?(?:produced|evolved|liberated)/.test(low);
-  if(wantGas || (/\b(?:volume|gas)\b/.test(low) && !metalMass)){
+  var askE = /nernst|\be_?\s*(?:cathode|anode|cell)\b|(?:find|calculate|determine|what is)[^.?;]{0,40}(?:cell potential|cell voltage|e\.?m\.?f|decomposition voltage)/.test(low);
+  var askX = /exhaust|deplet|all[^.?;]{0,30}(?:cu|copper|ag|silver|ni|nickel|zn|zinc|metal)[^.?;]{0,20}(?:removed|deposited)/.test(low);
+  if(sym && (askE || askX)) metalMass = true; /* these are about the metal at the cathode, whether or not its mass is asked */
+  /* "ignore volume changes" and "volume of solution" do not ask for a gas volume */
+  var lowG = low.replace(/(?:ignor|neglect)\w*[^.;()\n]{0,30}volume[^.;()\n]{0,20}|volume\s+(?:changes?|of\s+(?:the\s+)?(?:solution|electrolyte))/g, " ");
+  var gas = null, wantGas = /(?:volume|moles?|amount)\s+of\s+(?:the\s+)?(?:oxygen|chlorine|hydrogen|gas|o2|cl2|h2)\b|volume[^.?;]{0,40}(?:gas|anode|cathode)|gas\s+(?:produced|evolved|liberated)|(?:oxygen|chlorine|hydrogen)\s+(?:gas\s+)?(?:produced|evolved|liberated)/.test(lowG);
+  if(wantGas || (/\b(?:volume|gas)\b/.test(lowG) && !metalMass)){
     var acidOrWater = /h2so4|sul(?:ph|f)uric|acidified water|electrolysis of water|sodium hydroxide|naoh/.test(low);
     if(/oxygen/.test(low) || (/anode/.test(low) && (acidOrWater || /cuso4|copper[^.]*sul/.test(low)))) gas = ["O₂", 4, "oxygen"];
     else if(/chlorine/.test(low) || (/anode/.test(low) && /brine|chloride|nacl/.test(low))) gas = ["Cl₂", 2, "chlorine"];
@@ -10313,11 +10330,9 @@ function ecFaraday(text){
   function rest(){
     var miss = [];
     var askC = /(?:final|remaining|new)\s+(?:\[|concentration)|concentration\s+of[^.?;]{0,40}(?:after|remain|end)|final\s+molarity/.test(low0);
-    var askE = /nernst|(?:find|calculate|determine|what is)[^.?;]{0,40}(?:cell potential|cell voltage|e\.?m\.?f|e\s*cell|decomposition voltage)/.test(low0);
-    var askX = /completely\s+(?:exhausted|depleted|removed|consumed|deposited)|(?:is|are|been)\s+exhausted|until[^.?;]{0,60}(?:exhaust|deplet)/.test(low0);
     if(askC || askE || askX){
       var mol = wantI ? (mass !== null && Ar ? mass / Ar : null) : (Qd !== null && z ? Qd / (z * F) : null);
-      var af = ecAfter({t:t, low:low0, sym:sym, z:z, moles:mol, F:F, Ar:Ar});
+      var af = ecAfter({noPot:askX && !askE && !askC, t:t, low:low0, sym:sym, z:z, moles:mol, F:F, Ar:Ar});
       /* the concentration lines are shown when asked for, or as the working that the potential needs */
       L = L.concat(af.lines);
       if(askC && !af.conc) miss.push("the final ion concentration" + (af.why ? " (" + af.why + ")" : ""));
@@ -10325,7 +10340,7 @@ function ecFaraday(text){
       if(askX){
         if(af.n0 && z){
           L.push({k:"step", t:"Limiting case: all " + ecF(af.n0) + " mol of " + ecIon(sym) + " deposited, at " + ecF(eff * 100) + " % efficiency"});
-          L.push({k:"ans", t:"Total charge needed = n × " + z + " × F / efficiency = " + ecF(af.n0) + " × " + z + " × " + F + " / " + eff + " = " + ecF(af.n0 * z * F / eff) + " C"});
+          L.push({k:"ans", t:"Total charge needed = n × " + z + " × F / efficiency = " + ecF(af.n0) + " × " + z + " × " + F + " / " + eff + " = " + String(Math.round(af.n0 * z * F / eff)) + " C"});
           if(/which|what[^.?;]{0,30}(?:process|reaction)|next|dominat/.test(low0)){
             if(EC_M[sym][3] > 0){ var ph = /\bph\s*(?:=|of|is|at)?\s*(\d+(?:\.\d+)?)/.exec(low0);
               L.push({k:"ans", t:"Next, hydrogen evolution takes over at the cathode: 2H⁺ + 2e⁻ → H₂ (in neutral solution: 2H₂O + 2e⁻ → H₂ + 2OH⁻)" + (ph && /buffer/.test(low0) ? ".  At pH " + ph[1] + " and p(H₂) = 1 bar, E = −0.0592 × " + ph[1] + " = " + ecF(-0.05916 * parseFloat(ph[1])) + " V" : "")}); }
@@ -10365,7 +10380,7 @@ function ecFaraday(text){
   if(mass !== null && (wantT || Q === null) && I !== null){ var tt = mass * z * F / (Ar * I * eff); L.push({k:"step", t:"Time for " + mass + " g at " + I + " A:  t = m × n × F / (M × I) = " + mass + " × " + z + " × " + F + " / (" + Ar + " × " + I + (effTxt !== null ? " × " + eff : "") + ")"}); L.push({k:"ans", t:"Time = " + ecF(tt) + " s = " + ecF(tt / 60) + " minutes"});
     if(zNote && sym === "Au") L.push({k:"note", t:"With Au⁺ (n = 1) the time would be " + ecF(tt / 3) + " s."}); did = true; }
   if(mass !== null && wantI && t_){ var Ic = mass * z * F / (Ar * t_ * eff); L.push({k:"ans", t:"Current = m × n × F / (M × t" + (effTxt !== null ? " × efficiency" : "") + ") = " + ecF(Ic) + " A"}); did = true; }
-  if(!did && !gas) return null;
+  if(!did && !gas && !(sym && (askE || askX))) return null;
   rest();
   return {lines:L};
 }
