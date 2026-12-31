@@ -10985,6 +10985,11 @@ function ntCallForm(text){
   return "integrate(" + parts[0] + ")" + (v && v !== "x" ? " for " + v : "") + " from " + bound(a) + " to " + bound(b);
 }
 function solvePipeline(text){
+  var clean = scClean(text), r = scRoute(clean);
+  if(r && r.lines) r.lines = scCoverage(clean, r.lines);
+  return r;
+}
+function scRoute(text){
   var rawText = String(text);
   text = String(text).replace(/(\d)ℯ/g, "$1*e").replace(/ℯ/g, "e");
   text = ntCallForm(text);
@@ -12546,6 +12551,47 @@ function s5Balance(lhs, rhs){ /* integer nullspace by rational elimination */
   var f = free[0], x = new Array(n).fill(0), num = new Array(n).fill(0), den = new Array(n).fill(1); /* x_f = 1 */ x[f] = 1; var L = 1; for(i = 0; i < piv.length; i++){ var row = M[i], pc = piv[i]; /* row[pc]*x_pc + row[f]*x_f = 0 */ num[pc] = -row[f]; den[pc] = row[pc]; if(den[pc] < 0){ den[pc] = -den[pc]; num[pc] = -num[pc]; } var g2 = gcd(num[pc], den[pc]) || 1; num[pc] /= g2; den[pc] /= g2; L = L * den[pc] / gcd(L, den[pc]); } num[f] = 1; den[f] = 1; var co = num.map(function(v, k){ return v * (L / den[k]); }); var gg2 = co.reduce(function(a, b){ return gcd(a, b); }, 0); co = co.map(function(v){ return v / gg2; }); if(co.some(function(v){ return v <= 0; })) return {rank:n - 1, free:1, neg:true}; return {co:co, sp:sp};
 }
 function s5Inv(a, m){ var t = 0, nt = 1, r = m, nr = a % m, q, tmp; while(nr !== 0){ q = Math.floor(r / nr); tmp = t - q * nt; t = nt; nt = tmp; tmp = r - q * nr; r = nr; nr = tmp; } if(r > 1) return null; return t < 0 ? t + m : t; }
+/* ===== shared question reader: every solver gets the same cleaned text, whatever way it was typed or pasted ===== */
+function scClean(text){
+  var t = String(text).replace(/\r\n?/g, "\n").replace(/[\u00a0\u2007\u2009\u202f\t]/g, " ").replace(/ {2,}/g, " ").replace(/ +\n/g, "\n").replace(/\n +/g, "\n");
+  t = t.replace(/(\d) ?(?:kilomet(?:re|er)s? per hour)\b/gi, "$1 km/h").replace(/(\d) ?(?:met(?:re|er)s? per second squared)\b/gi, "$1 m/s^2").replace(/(\d) ?(?:met(?:re|er)s? per second)\b/gi, "$1 m/s")
+    .replace(/(\d) ?(?:met(?:re|er)s?)\b/g, "$1 m").replace(/(\d) ?seconds\b/g, "$1 s").replace(/(\d) ?(?:amperes?)\b/g, "$1 A");
+  /* a paragraph pasted twice must not count as two sets of data */
+  var seen = {}, lines = t.split("\n");
+  return lines.filter(function(l){ var k = l.replace(/^\s*(?:\d{1,2}[.)]|\([a-h]\))\s*/, "").trim(); if((k.match(/[A-Za-z]{2,}/g) || []).length < 8) return true; if(seen[k]) return false; return seen[k] = true; }).join("\n");
+}
+/* sentences sorted into what is given and what is asked, by their wording rather than by headings or line breaks */
+function scParts(text){
+  var t = String(text).replace(/(^|\n|[.?!:]\s)\s*(?:\d{1,2}[.)]|\([a-h]\))\s+(?=[A-Z])/g, "$1\n").replace(/(^|\n)\s*questions?\s*:?/gi, "$1\n").replace(/([.?!])\s+(?=[A-Z(])/g, "$1\n").replace(/\bquestions\s*:/gi, "\n");
+  var given = [], asks = [];
+  t.split("\n").forEach(function(s){
+    s = s.trim(); if(!s) return;
+    var body = s.replace(/^[A-Z][^:.?!=]{0,60}:\s*/, "");
+    if(/\?\s*$/.test(s) || /^(?:if so,?\s*|then,?\s*|hence,?\s*)?(?:calculate|find|determine|compute|what|how|does|do|is|will|convert|state|which|at what|show|give|estimate|work out)\b/i.test(body) || /,\s*(?:what|how|which)\b[^.]*\?/i.test(s)) asks.push(s); else given.push(s);
+  });
+  return {given:given.join(" "), asks:asks};
+}
+/* the last check on every word-problem answer: a part that was asked and not answered is named, never silently dropped */
+var SC_TOPICS = [
+  [/head loss/i, /head loss|h_f/i], [/flow rate|discharge(?! velocity)/i, /flow rate|m³\/s|\bQ\b|discharge/i], [/potential|voltage|e_?cell|e\.?m\.?f/i, /potential|voltage|\bV\b/i],
+  [/charge(?!d)|coulombs/i, /charge|\d ?C\b/i], [/pressure/i, /pressure|\d ?(?:k|M)?Pa\b|\batm\b|mmHg/i], [/velocity|speed/i, /velocity|speed|m\/s|\bv[₁₂]? ?=/i],
+  [/distance|position|how far|height/i, /distance|position|height|\d ?(?:k|c)?m\b/i], [/\btime\b|how long|when\b/i, /time|\bt ?=|\d ?s\b|second|hour|minute/i],
+  [/\bmoles?\b/i, /mol/i], [/\bmass\b/i, /mass|\d ?k?g\b/i], [/\bvolume\b/i, /volume|\d ?(?:mL|L\b|dm³|cm³|m³)/i], [/concentration|molarity/i, /concentration|mol\/dm|\[|\d ?M\b/i],
+  [/temperature/i, /temperature|\d ?K\b|°C/], [/acceleration/i, /acceleration|m\/s\^?2|m\/s²/i], [/\bforce\b/i, /force|\d ?k?N\b/i], [/\benergy\b|\bwork done\b/i, /energy|work|\d ?k?J\b/i],
+  [/which[^?]*(?:reaction|process)|reaction (?:becomes|dominates)/i, /→|evolution|reaction/i], [/percent/i, /%|percent/i]];
+function scCoverage(text, lines){
+  if(!lines || !lines.length || !scIsProse(text) || lines.some(function(l){ return l.k === "err" && /Unsupported/.test(String(l.t)); })) return lines;
+  var P = scParts(text); if(P.asks.length < 2) return lines;
+  var said = lines.filter(function(l){ return l.k === "ans" || l.k === "note" && /^Not computed/.test(String(l.t)) || l.k === "err"; }).map(function(l){ return String(l.t); }).join("\n");
+  if(!lines.some(function(l){ return l.k === "ans"; })) return lines;
+  var miss = P.asks.filter(function(q){
+    var s = q.replace(/^[A-Z][^:.?!=]{0,60}:\s*/, "").replace(/reaction time|at t ?= ?[\d.]+ ?s|at [\d.]+ ?°C/gi, " "), first = null, at = 1e9;
+    SC_TOPICS.forEach(function(tp){ var m = tp[0].exec(s); if(m && m.index < at){ at = m.index; first = tp; } });
+    return first && !first[1].test(said);
+  });
+  return miss.length ? lines.concat(miss.map(function(q){ return {k:"err", t:"Not computed: " + q}; })) : lines;
+}
+
 /* ===== multi-step chemistry: these run BEFORE any single-species mole conversion ===== */
 var CM_METAL = {Li:["lithium",6.94,1], Na:["sodium",22.990,1], K:["potassium",39.098,1], Mg:["magnesium",24.305,2], Ca:["calcium",40.078,2], Al:["aluminium",26.982,3], Zn:["zinc",65.38,2], Fe:["iron",55.845,2], Ni:["nickel",58.693,2], Sn:["tin",118.71,2]};
 var CM_ATM = {atm:1, mmhg:1 / 760, torr:1 / 760, kpa:1 / 101.325, pa:1 / 101325, bar:1 / 1.01325};
@@ -12719,6 +12765,7 @@ function scMultiBody(text){
 function scUnsupportedWords(why){ return {lines:[{k:"head", t:"Word problem"}, {k:"err", t:"Unsupported multi-step word problem" + (why ? ": " + why : ".")}, {k:"note", t:"I have not mixed its numbers into one formula. Ask one step at a time (one object, one stage), or type the equations with symbols, for example  s = u*t + 0.5*a*t^2, u = 20, a = -4.5, t = 2, find s."}]}; }
 /* the general (text) solver used when no domain solver matched */
 function solveTail(text0, seed){
+  text0 = scClean(text0);
   var text = scDecor(text0), prose = scIsProse(text0);
   if(!text.trim()) return scUnsupportedWords("");
   try{ text = solveNorm(wpPre(text)); }catch(ne){}
@@ -12919,7 +12966,7 @@ function scPipe(text){
 /* a second car that starts from rest behind one that reacts, brakes and stops */
 function kSetup(text){ var t = kText(text).replace(/^\s*\d{1,2}[.)]\s+(?=[A-Z])/, ""), m = /\n\s*(?:\d{1,2}[.)]\s*)?questions?\s*:/i.exec(t); return {all:t, setup:m ? t.slice(0, m.index) : t, ask:m ? t.slice(m.index) : ""}; }
 function scChase(text){
-  var P = kSetup(text), s = P.setup.replace(/\bg\s*(?:=|is)\s*\d+(?:\.\d+)?(?:\s*m\/s\^2)?/gi, " ");
+  var R = scParts(kText(text)), P = {setup:R.given, ask:R.asks.join(" ")}, s = P.setup.replace(/\bg\s*(?:=|is)\s*\d+(?:\.\d+)?(?:\s*m\/s\^2)?/gi, " ");
   if(!/behind/i.test(s) || !/reaction time/i.test(s) || !/from rest/i.test(s) || !/brak|decelerat/i.test(s) || /towards|opposite|second car (?:also )?brakes|friction|incline|slope/i.test(s)) return null;
   var got = 0, bad = false;
   function eat(re){ var m = new RegExp(re, "i").exec(s); if(!m) return null; s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); got++; return m; }

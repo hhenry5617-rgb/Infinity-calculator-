@@ -1,0 +1,77 @@
+[
+ {
+  "id": "car",
+  "q": "A car initially traveling at 72.0 km/h sees a hazard ahead. The driver has a reaction time of 0.80 s during which the car travels at constant velocity, and then applies the brakes producing a constant deceleration of 4.50 m/s^2 until the car comes to a complete stop.\n\nAt the exact instant the driver first sees the hazard, a second car starts from rest 150.0 m directly behind the first car and accelerates forward at a constant rate of 2.50 m/s^2 for 10.0 s, then cruises at constant velocity.\n\nUse g = 9.81 m/s^2 if needed (not required for horizontal motion).\n\nQuestions:\n1. Convert 72.0 km/h to m/s and calculate the distance the first car travels during the reaction time.\n2. Calculate the braking distance and total stopping distance (reaction + braking) of the first car, as well as the total time until it stops.\n3. Find the position and velocity of the second car at t = 10.0 s.\n4. Does the second car overtake the stopped first car? If so, at what time t after the hazard is first seen do they meet?",
+  "want": [
+   "20 m/s",
+   "16 m",
+   "44.44 m",
+   "60.44 m",
+   "5.244 s",
+   "125 m",
+   "25 m/s",
+   "13.42 s"
+  ],
+  "never": [
+   "= 150 m",
+   "distance ≈ 150"
+  ]
+ },
+ {
+  "id": "gas",
+  "q": "A rigid 12.0 L steel cylinder contains a mixture of nitrogen (N2) and oxygen (O2) gas at 27.0 °C. The partial pressure of N2 is 2.40 atm and the partial pressure of O2 is 456 mmHg.\n\nThe gas mixture is then heated to 127.0 °C while a valve briefly opens, releasing gas until the total pressure drops to 2.50 atm at 127.0 °C. Assume R = 0.082057 L*atm/(mol*K), molar mass of N2 = 28.014 g/mol, and molar mass of O2 = 31.998 g/mol.\n\nQuestions:\n1. Initial total pressure: Convert the O2 partial pressure to atm and find the total initial pressure of the mixture at 27.0 °C.\n2. Initial moles and mass: Calculate the initial moles of N2, initial moles of O2, and the total mass (in grams) of gas initially in the cylinder.\n3. Pressure after heating (before venting): What would the total pressure be at 127.0 °C if no gas escaped?\n4. Moles escaped: How many total moles of gas escaped through the valve when the pressure was reduced to 2.50 atm at 127.0 °C?",
+  "want": [
+   "3 atm",
+   "1.1693 mol",
+   "42.112 g",
+   "3.9995 atm",
+   "0.54801 mol"
+  ],
+  "never": [
+   "28.014 g = 1 mol",
+   "molecules"
+  ]
+ },
+ {
+  "id": "fluid",
+  "q": "Water (density = 1000 kg/m^3, g = 9.81 m/s^2) flows steadily through a horizontal-to-elevated pipe from a large open reservoir (water surface 12.0 m above the pipe centerline at section 1). At section 1, the pipe diameter is 0.160 m. The pipe rises by 4.50 m and narrows to a diameter of 0.0800 m at section 2, where it discharges to atmospheric pressure (101.325 kPa).\n\nAssume frictionless flow for parts 1–2, then use a Darcy friction factor f = 0.024 over a total equivalent pipe length L = 35.0 m (using average diameter D_avg = 0.120 m) for part 3.\n\nQuestions:\n1. Ideal exit velocity: Using Bernoulli's equation between the reservoir surface and section 2, calculate the ideal discharge velocity v_2.\n2. Volumetric flow rate: Calculate the volumetric flow rate Q (in m^3/s and L/s) corresponding to v_2.\n3. Head loss & actual velocity: Compute the head loss h_f = f * (L / D_avg) * (v^2 / (2 * g)) using v_2 as a first estimate, then find the corrected discharge velocity.\n4. Gauge pressure at section 1: If the actual flow rate is 0.0450 m^3/s, what is the gauge pressure at section 1 (neglecting losses between reservoir and section 1)?",
+  "want": [
+   "12.13 m/s",
+   "60.97 L/s",
+   "52.5 m",
+   "4.289 m/s",
+   "115.2 kPa"
+  ],
+  "never": [
+   "Pressure = 44100"
+  ]
+ },
+ {
+  "id": "alloy",
+  "q": "A 5.00 g mixture of iron (Fe) and aluminium (Al) is treated with 250.0 mL of 1.50 M HCl, which is in excess.\nAfter the reaction is complete, the total volume of H2(g) collected over water at 25.0 °C and a total atmospheric pressure of 755.0 mmHg is 4.62 L. (Assume the vapor pressure of water at 25.0 °C is 23.8 mmHg, and R = 0.082057 L*atm/(mol*K).)\n\nMolar masses: Fe = 55.845 g/mol, Al = 26.982 g/mol.\n\nQuestions:\n1. Moles of H2 produced: Calculate the moles of dry H2(g) collected.\n2. Alloy composition: Determine the mass and mass percentage of Fe and Al in the original 5.00 g mixture.\n3. Excess acid & back-titration: How many moles of HCl remain unreacted in the solution, and what volume (in mL) of 0.800 M NaOH would be required to neutralize the excess acid?\n4. Sequential yield: If the generated H2(g) is dried and passed over excess heated CuO(s) to produce metallic copper (CuO + H2 -> Cu + H2O) with an 88.5% yield, what mass of Cu(s) (M = 63.546 g/mol) is obtained?",
+  "want": [
+   "0.18168 mol",
+   "2.4452 g",
+   "2.5548 g",
+   "0.011636 mol",
+   "14.545 mL",
+   "10.217 g"
+  ],
+  "never": [
+   "molecules",
+   "208.3"
+  ]
+ },
+ {
+  "id": "electrolysis",
+  "q": "An electrochemical cell contains 1.00 L of an aqueous solution initially 0.500 M in CuSO4 and buffered at pH = 2.00, operating at 298.15 K with inert electrodes. A constant current of 5.00 A is passed through the cell for 2.00 hours.\n\nAssume:\n- Faraday constant: F = 96485 C/mol\n- Molar mass of Cu: 63.546 g/mol\n- Standard reduction potentials:\n  * Cu^2+(aq) + 2e^- <=> Cu(s), E° = +0.340 V\n  * O2(g) + 4H^+(aq) + 4e^- <=> 2H2O(l), E° = +1.229 V\n- Cathode current efficiency for Cu deposition is 92.0% (ignore volume changes).\n- Partial pressure of O2 at the anode is 0.21 bar, and overpotentials are neglected.\n\nQuestions:\n1. Using the post-electrolysis [Cu^2+] = 0.3284 M, calculate E_cathode and E_anode via the Nernst equation, then find E_cell = E_cathode - E_anode.\n2. What total charge (in coulombs) is required to completely exhaust all initial Cu^2+ at 92.0% efficiency?\n3. Once Cu^2+ is exhausted in acidic solution, which cathode reaction becomes thermodynamically/kinetically dominant next?",
+  "want": [
+   "-0.775 V",
+   "104875 C",
+   "hydrogen evolution"
+  ],
+  "never": [
+   "at s.t.p"
+  ]
+ }
+]
