@@ -49,6 +49,7 @@ sup{font-size:.62em;line-height:0;vertical-align:.62em;font-weight:inherit}
 .res.s2{font-size:22px}.res.s3{font-size:19px}.res.s4{font-size:15px}.res.s5{font-size:12px}
 .res.pre{color:var(--dim);font-weight:400}
 .res.exp{text-align:left;font-size:13px;line-height:1.5;font-weight:400;white-space:pre;overflow-x:auto;max-height:11em;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.res.long{max-height:4.6em;overflow-y:auto;word-break:break-all;-webkit-overflow-scrolling:touch}
 .res.err{color:var(--err);font-size:16px;font-weight:500;font-family:inherit}
 .meta{text-align:right;font-size:11.5px;color:var(--dim);min-height:15px;margin-top:2px}
 
@@ -13195,6 +13196,32 @@ function scMultiBody(text){
   return new RegExp("\\b" + obj + "\\s*(?:1|A)\\b[\\s\\S]*\\b" + obj + "\\s*(?:2|B)\\b").test(t) || new RegExp("\\b(?:first|one)\\s+" + obj + "\\b[\\s\\S]*\\b(?:second|other|another)\\s+" + obj + "\\b", "i").test(t) || /reaction time/i.test(t) && /brak|decelerat/i.test(t);
 }
 function scUnsupportedWords(why){ return {lines:[{k:"head", t:"Word problem"}, {k:"err", t:"Unsupported multi-step word problem" + (why ? ": " + why : ".")}, {k:"note", t:"I have not mixed its numbers into one formula. Ask one step at a time (one object, one stage), or type the equations with symbols, for example  s = u*t + 0.5*a*t^2, u = 20, a = -4.5, t = 2, find s."}]}; }
+/* ===== scroll-for-more digits ===== */
+/* at least "digits" correct significant digits of an expression, cut off (not rounded): only what two
+   computations of different working precision agree on is returned */
+function digitsOf(ex, ctx, digits){
+  var save = PREC, alt = ctx.alt;
+  function at(p){ PREC = p; return fmtD(evaluate(ex, {ans:ctx.ans, mem:ctx.mem, vars:ctx.vars, lv:ctx.lv}), "FULL"); }
+  try{
+    var a = at(digits + 8), b = at(digits + 30), i = 0, seen = 0, lead = true, end = 0;
+    var tail = /(×10\^[\-−]?\d+)$/.exec(a), ta = tail ? tail[1] : "", tb = /(×10\^[\-−]?\d+)$/.exec(b);
+    if(ta !== (tb ? tb[1] : "")) return null;
+    a = a.slice(0, a.length - ta.length); b = b.slice(0, b.length - ta.length);
+    while(i < a.length && i < b.length && a.charAt(i) === b.charAt(i)){
+      var c = a.charAt(i); if(c >= "0" && c <= "9"){ if(c !== "0") lead = false; if(!lead) seen++; }
+      i++; end = i; if(seen >= digits) break;
+    }
+    return seen ? {text:a.slice(0, end) + ta, digits:seen} : null;
+  } finally { PREC = save; ctx.alt = alt; }
+}
+/* a difference that keeps shrinking as the precision rises is zero, not a tiny number */
+function vanishes(ex, ctx, v){
+  if(!v || !v.i || !isDec(v) || isZ(v) || exp10Of(v) > -PREC) return false;
+  var save = PREC, alt = ctx.alt;
+  try{ PREC = save + 40; var w = evaluate(ex, {ans:ctx.ans, mem:ctx.mem, vars:ctx.vars, lv:ctx.lv}); return isZ(w) || isDec(w) && exp10Of(w) <= exp10Of(v) - 20; }
+  finally { PREC = save; ctx.alt = alt; }
+}
+
 /* ===== comparisons and the fraction key ===== */
 /* true / false, or null when rounded values are too close to tell apart */
 function cmpHolds(a, b, op){
@@ -15381,6 +15408,7 @@ function wordsExtra(a){
       var v;
       try{ v = evaluate(S.ex, S.ctx); S.work = S.ctx.trace; S.workEx = S.ex; }
       finally { S.ctx.trace = null; }
+      S.zeroed = false; try{ if(vanishes(S.ex, S.ctx, v)){ v = ZERO; S.zeroed = true; } }catch(ve){}
       S.val = v; S.err = ""; S.ctx.ans = v; S.just = true;
       S.hist.unshift({ex:S.ex, v:ser(v), t:isBig(v) ? fmtD(v, "AUTO") : ""});
       if(S.hist.length > 60) S.hist.pop();
@@ -15410,11 +15438,34 @@ function wordsExtra(a){
       var exl = null; try{ exl = xExpandLines(S.val); }catch(e){ exl = null; }
       if(exl && exl.length){ r.className = "res exp"; r.textContent = exl.join("\n"); setRich(m, "expanded step by step · exact"); return; }
     }
+    S.more = null;
     t = fmtD(S.val, FMT);
     r.className = "res " + sizeClass(t.length) + (isPreview ? " pre" : "");
     setRich(r, t);
-    setRich(m, metaText(S.val));
+    setRich(m, S.zeroed && !isPreview ? "0 to " + PREC + " digits · what was left shrank as the precision rose" : metaText(S.val));
+    if(!isPreview && endless(S.val)){
+      var b = document.createElement("button"); b.className = "chip"; b.id = "moreDig"; b.textContent = "More digits ▼";
+      b.addEventListener("click", function(ev){ ev.stopPropagation(); moreDigits(); }); m.appendChild(b);
+    }
   }
+  var MOREMAX = 2000;
+  function endless(v){ return S.just && !!v && !isBig(v) && !v.X && isDec(v) && !isZ(v) && (!!v.i || !!(v.q && qRepeat(v.q))); }
+  /* tap "More digits" or scroll to the end of the result: each time the number of digits doubles */
+  function moreDigits(){
+    if(S.moreBusy || !endless(S.val)) return;
+    var have = S.more ? S.more.digits : PREC, want = Math.min(MOREMAX, Math.max(400, have * 2));
+    if(want <= have) return;
+    var ex0 = S.ex, b = $("moreDig"); S.moreBusy = true; if(b) b.textContent = "Calculating…";
+    setTimeout(function(){
+      var d = null; try{ d = digitsOf(ex0, S.ctx, want); }catch(e){ d = null; }
+      S.moreBusy = false; if(!S.just || S.ex !== ex0) return;
+      if(!d || d.digits <= have){ if(b){ b.textContent = "No more reliable digits"; b.disabled = true; } return; }
+      S.more = d; var r = $("res"), top = r.scrollTop; r.className = "res s5 long"; setRich(r, d.text + "…"); r.scrollTop = top;
+      if(b){ b.textContent = want < MOREMAX ? "More digits ▼" : "Copy " + d.digits + " digits"; if(want >= MOREMAX) b.addEventListener("click", function(){ copyText(d.text); }); }
+      var note = $("meta").firstChild; if(note && note !== b) note.textContent = d.digits + " digits, each one correct (cut off, not rounded) ";
+    }, 30);
+  }
+  $("res").addEventListener("scroll", function(){ var r = $("res"); if(r.scrollHeight > r.clientHeight + 4 && r.scrollTop + r.clientHeight >= r.scrollHeight - 8) moreDigits(); });
   function metaText(v){
     if(v.INF) return "infinity";
     if(v.X){
@@ -15725,6 +15776,7 @@ function wordsExtra(a){
 
   $("res").addEventListener("click", function(){
     var v = S.val; if(!v) return;
+    if(S.more){ copyText(S.more.text); return; }
     if(isBig(v)){ copyText(fmtD(v, FMT)); return; }
     var a = shown(v), x = exp10Of(a);
     copyText((x > 200000 || x < -200000) ? sciStr(a, PREC) : (a.n ? "-" : "") + plain(a));
