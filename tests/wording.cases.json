@@ -1,0 +1,965 @@
+[
+ {
+  "id": "r2",
+  "set": 1,
+  "q": "You roast 12.5 grams of an impure zinc sulfide sample completely in excess oxygen. The sample is 84.0% ZnS by mass and the rest is inert gangue. Reaction: 2ZnS(s) + 3O2(g) -> 2ZnO(s) + 2SO2(g). All the SO2 produced is bubbled into 250 mL of 0.450 mol/L sodium hydroxide, where it is completely absorbed as Na2SO3 (assume sulfite only, no bisulfite). In a separate step, the solid ZnO is dissolved in 180 mL of 1.20 mol/L hydrochloric acid. Molar masses in g/mol: ZnS 97.47, ZnO 81.38, NaOH 40.00, HCl 36.46, Na2SO3 126.04. (1) For the SO2/NaOH absorption, identify the limiting reagent and find the mass of Na2SO3 formed. (2) How many moles of HCl are left over after the ZnO dissolves? (3) Suppose 5% of the SO2 is oxidized to SO3 before it gets absorbed. How does this change the moles of NaOH remaining?",
+  "want": [
+   "Limiting reagent = NaOH",
+   "7.0898 g",
+   "0.000549",
+   "no change, 0 mol"
+  ]
+ },
+ {
+  "id": "r2",
+  "set": 1,
+  "q": "Given data:\n- impure ZnS sample: 12.5 g, 84.0 % ZnS by mass (remainder is inert gangue)\n- roasting in excess O2, goes to completion: 2ZnS(s) + 3O2(g) -> 2ZnO(s) + 2SO2(g)\n- SO2 absorber: 250 mL NaOH(aq), 0.450 M; product is Na2SO3 (complete absorption to sulfite, assume no bisulfite)\n- ZnO(s) treated separately with 180 mL HCl(aq), 1.20 M\n- M(ZnS) = 97.47 g/mol, M(ZnO) = 81.38 g/mol, M(NaOH) = 40.00 g/mol, M(HCl) = 36.46 g/mol, M(Na2SO3) = 126.04 g/mol\nFind: 1. the limiting reagent in the SO2 + NaOH step and the mass of sodium sulfite produced; 2. the moles of HCl still unreacted once the ZnO has dissolved; 3. the effect on the remaining moles of NaOH if 5% of the SO2 oxidizes to SO3 prior to absorption.",
+  "want": [
+   "Limiting reagent = NaOH",
+   "7.0898 g",
+   "0.000549",
+   "no change, 0 mol"
+  ]
+ },
+ {
+  "id": "r2",
+  "set": 1,
+  "q": "ok so we've got 12.5 g of dirty ZnS (only 84.0% of the mass is actually ZnS, the other stuff is inert gangue). it gets fully roasted with loads of extra O2: 2ZnS(s) + 3O2(g) -> 2ZnO(s) + 2SO2(g). the SO2 goes into 250 ml of 0.450 M NaOH and all of it ends up as Na2SO3 (no bisulfite, assume). the ZnO solid is separately dissolved in 180 ml of 1.20 M HCl. molar masses (g/mol): ZnS = 97.47, ZnO = 81.38, NaOH = 40.00, HCl = 36.46, Na2SO3 = 126.04. can you tell me 1) which one runs out first in the SO2 + NaOH part and how many grams of Na2SO3 you get, 2) how many mol of HCl are left unreacted after the ZnO dissolves, and 3) if 5% of the SO2 turns into SO3 before being absorbed, how does that change the NaOH moles left?",
+  "want": [
+   "Limiting reagent = NaOH",
+   "7.0898 g",
+   "0.000549",
+   "no change, 0 mol"
+  ]
+ },
+ {
+  "id": "r2",
+  "set": 1,
+  "q": "A zinc ore specimen of mass 12.5 g contains 84.0 percent by mass zinc sulfide, the balance being unreactive gangue. It undergoes complete roasting in an excess of oxygen according to 2ZnS(s) + 3O2(g) -> 2ZnO(s) + 2SO2(g). The sulfur dioxide evolved is completely absorbed by 250 millilitres of 0.450 molar NaOH(aq), forming sodium sulfite (no bisulfite is formed). The zinc oxide residue is dissolved separately in 180 millilitres of 1.20 molar HCl(aq). Use molar masses of 97.47 g/mol (ZnS), 81.38 g/mol (ZnO), 40.00 g/mol (NaOH), 36.46 g/mol (HCl) and 126.04 g/mol (Na2SO3). Determine the limiting reactant for the absorption and the mass of Na2SO3 obtained. Then calculate the amount, in moles, of hydrochloric acid remaining after dissolution of the oxide. Finally, state how the moles of NaOH remaining would change if 5% of the SO2 were oxidized to SO3 before absorption.",
+  "want": [
+   "Limiting reagent = NaOH",
+   "7.0898 g",
+   "0.000549",
+   "no change, 0 mol"
+  ]
+ },
+ {
+  "id": "r2",
+  "set": 1,
+  "q": "Solve the following. Excess O2 completely roasts an impure sample (mass 12.5 g; ZnS content 84.0% w/w; impurities inert): 2ZnS(s) + 3O2(g) -> 2ZnO(s) + 2SO2(g). Next, the gaseous SO2 is fully taken up by NaOH solution (0.450 M, 250 mL) to give Na2SO3, with no NaHSO3 assumed, while the ZnO is dissolved on its own in HCl solution (1.20 M, 180 mL). [ZnS 97.47 g mol^-1; ZnO 81.38 g mol^-1; NaOH 40.00 g mol^-1; HCl 36.46 g mol^-1; Na2SO3 126.04 g mol^-1] Questions: (a) What limits the SO2 + NaOH reaction, and what mass of Na2SO3 results? (b) What number of moles of HCl goes unreacted in the ZnO dissolution? (c) If, before absorption, 5% of the SO2 were converted to SO3, what change would occur in the leftover moles of NaOH?",
+  "want": [
+   "Limiting reagent = NaOH",
+   "7.0898 g",
+   "0.000549",
+   "no change, 0 mol"
+  ]
+ },
+ {
+  "id": "r3",
+  "set": 1,
+  "q": "From the top of a cliff that stands 45.0 m above flat ground, a projectile is fired at 38.0 m/s, angled 32.0° above horizontal. At the moment of launch (t = 0), a rover located 195.0 m downrange starts from that position moving away from the cliff at a steady 6.50 m/s. Take g = 9.81 m/s^2 and ignore air drag. (1) How long is the projectile in the air before reaching ground level (y = 0), and how far does it travel horizontally? (2) What is its greatest height above the ground? (3) Is the rover hit when the projectile lands? If it isn't, how far apart are they at that instant?",
+  "want": [
+   "5.712 s",
+   "184.1 m",
+   "65.67 m",
+   "48.06 m"
+  ]
+ },
+ {
+  "id": "r3",
+  "set": 1,
+  "q": "Data: cliff height = 45.0 m (ground is level); launch speed = 38.0 meters per second; launch angle = 32.0 degrees above the horizontal; rover position at t = 0: 195.0 m downrange; rover velocity: constant 6.50 m/s, directed away from the cliff; g = 9.81 m/s²; no air resistance. Find: (a) time of flight to y = 0 and the horizontal range, (b) maximum height of the projectile above ground, (c) whether the projectile strikes the rover on impact with the ground and, if not, the separation between them at that moment.",
+  "want": [
+   "5.712 s",
+   "184.1 m",
+   "65.67 m",
+   "48.06 m"
+  ]
+ },
+ {
+  "id": "r3",
+  "set": 1,
+  "q": "so a ball-type projectile gets launched off a 45.0 m high cliff going 38.0 m/s at 32.0° up from horizontal. there's a rover 195.0 m downrange at t = 0 that drives away from the cliff at a constant 6.50 m/s. use g = 9.81 m/s^2, forget air resistance. what's the flight time till it hits the ground (y = 0) and the range? how high above the ground does it get at most? and does it smack the rover when it lands, or if not, what's the gap between them right then?",
+  "want": [
+   "5.712 s",
+   "184.1 m",
+   "65.67 m",
+   "48.06 m"
+  ]
+ },
+ {
+  "id": "r3",
+  "set": 1,
+  "q": "A rover is 195.0 m downrange from a cliff at time t = 0 and is driving directly away from it with a constant speed of 6.50 m s^-1. At that same instant, a projectile leaves the cliff, 45.0 m above the level ground below, with an initial velocity of 38.0 m s^-1 at an elevation of 32.0°. Neglecting air resistance and using g = 9.81 m s^-2, determine the time taken to reach the ground (y = 0), the horizontal range, and the maximum height attained above ground. Also decide whether the projectile hits the rover at the instant of ground impact; if it misses, compute the distance separating them then.",
+  "want": [
+   "5.712 s",
+   "184.1 m",
+   "65.67 m",
+   "48.06 m"
+  ]
+ },
+ {
+  "id": "r3",
+  "set": 1,
+  "q": "Projectile motion problem. Initial height above level ground: 45.0 m (top of a cliff). Initial speed: 38.0 m/s, directed 32.0° above horizontal, launched at t = 0. Target: a rover, initially 195.0 m downrange, receding from the cliff at 6.50 m/s (constant). Assume g = 9.81 m/s^2 and negligible air resistance. Calculate the total flight time to ground level (y = 0). Calculate the horizontal range. Calculate the peak height measured from the ground. Then determine if the rover is struck at impact, and if not, give the separation distance at that instant.",
+  "want": [
+   "5.712 s",
+   "184.1 m",
+   "65.67 m",
+   "48.06 m"
+  ]
+ },
+ {
+  "id": "r4",
+  "set": 1,
+  "q": "A 2.50 liter vessel holds 5.00 moles of carbon dioxide at 350.0 K. The van der Waals constants for CO2 are a = 3.658 L^2*bar/mol^2 and b = 0.04286 L/mol, and R = 0.083145 L*bar/(mol*K). (1) Find the pressure in bar from the ideal gas law. (2) Find the pressure in bar from the van der Waals equation, along with the percent deviation from ideal behavior. (3) The gas then undergoes a reversible adiabatic expansion to 10.0 L; taking gamma = 1.30 and using the ideal approximation, estimate the final temperature and pressure.",
+  "want": [
+   "58.201 bar",
+   "49.026 bar",
+   "-15.765",
+   "230.91 K",
+   "9.5997 bar"
+  ]
+ },
+ {
+  "id": "r4",
+  "set": 1,
+  "q": "Given: n(CO2) = 5.00 mol; V = 2.50 L; T = 350.0 K; a = 3.658 L²·bar/mol²; b = 0.04286 L/mol; R = 0.083145 L·bar·mol^-1·K^-1. Required: (a) P_ideal in bar; (b) P_vdW in bar and its percentage deviation from the ideal value; (c) final T and P after a reversible adiabatic expansion to 10.0 L (gamma = 1.30, treat as ideal).",
+  "want": [
+   "58.201 bar",
+   "49.026 bar",
+   "-15.765",
+   "230.91 K",
+   "9.5997 bar"
+  ]
+ },
+ {
+  "id": "r4",
+  "set": 1,
+  "q": "I've got 5.00 mol of CO2 squeezed into a 2.50 L container at 350.0 kelvin. what pressure (bar) does the ideal gas law give? and what does van der Waals give, using a = 3.658 L^2*bar/mol^2 and b = 0.04286 L/mol, plus how far off from ideal is that in percent? use R = 0.083145 L*bar/(mol*K). last thing: if it expands reversibly and adiabatically up to 10.0 L with gamma = 1.30 (just treat it as ideal), roughly what are the final temp and pressure?",
+  "want": [
+   "58.201 bar",
+   "49.026 bar",
+   "-15.765",
+   "230.91 K",
+   "9.5997 bar"
+  ]
+ },
+ {
+  "id": "r4",
+  "set": 1,
+  "q": "Using R = 0.083145 L bar K^-1 mol^-1, calculate the pressure exerted by 5.00 mol of carbon dioxide confined to 2.50 L at a temperature of 350.0 K, first by assuming ideal behaviour and second by applying the van der Waals equation (for CO2: a = 3.658 L^2 bar mol^-2, b = 0.04286 L mol^-1). Express both in bar and report the percentage deviation of the real-gas result from the ideal one. Subsequently, the sample is expanded reversibly and adiabatically to a volume of 10.0 L; with γ = 1.30 and the ideal-gas approximation, estimate the final temperature and the final pressure.",
+  "want": [
+   "58.201 bar",
+   "49.026 bar",
+   "-15.765",
+   "230.91 K",
+   "9.5997 bar"
+  ]
+ },
+ {
+  "id": "r4",
+  "set": 1,
+  "q": "Carbon dioxide (5.00 mol) is kept at T = 350.0 K in a container of volume 2.50 L. Constants: van der Waals a = 3.658 L^2*bar/mol^2, b = 0.04286 L/mol; gas constant R = 0.083145 L*bar/(mol*K). Work out the ideal-gas pressure in bar. Work out the van der Waals pressure in bar and the % deviation from ideality. Then, for a reversible adiabatic expansion of the gas to a final volume of 10.0 L, where gamma = 1.30 and ideal behaviour is assumed, estimate the end temperature and end pressure.",
+  "want": [
+   "58.201 bar",
+   "49.026 bar",
+   "-15.765",
+   "230.91 K",
+   "9.5997 bar"
+  ]
+ },
+ {
+  "id": "r5",
+  "set": 1,
+  "q": "A pump moves water at a flow rate of 0.0300 m^3/s from a lower reservoir open to the atmosphere (z_1 = 0.0 m) up to a pressurized upper reservoir at z_2 = 28.0 m held at 50.0 kPa gauge. The water density is 1000 kg/m^3 and g = 9.81 m/s^2. The pipe has D = 0.150 m, total length L = 120.0 m and a Darcy friction factor f = 0.022. Minor loss coefficients are K_e = 0.50 for the entrance, K_b = 0.30 for each of three 90° elbows, and K_x = 1.00 for the exit. Find (1) the mean velocity v in the pipe, (2) the total head loss h_L including major and minor losses, and (3) the required pump head h_p and the hydraulic power P_hyd in kW.",
+  "want": [
+   "1.6977",
+   "2.9378",
+   "36.035",
+   "10.605"
+  ]
+ },
+ {
+  "id": "r5",
+  "set": 1,
+  "q": "Data list:\n- fluid: water, rho = 1000 kg/m³\n- g = 9.81 m/s²\n- Q = 0.0300 cubic metres per second\n- suction reservoir: z_1 = 0.0 m, open to atmosphere\n- delivery reservoir: z_2 = 28.0 m, gauge pressure 50.0 kPa\n- pipe diameter 0.150 m; total length 120.0 m; Darcy f = 0.022\n- K values: entrance 0.50; 90° elbows (3 of them) 0.30 each; exit 1.00\nCalculate: a) average flow velocity v; b) total (major plus minor) head loss h_L; c) pump head h_p needed and hydraulic pump power P_hyd in kilowatts.",
+  "want": [
+   "1.6977",
+   "2.9378",
+   "36.035",
+   "10.605"
+  ]
+ },
+ {
+  "id": "r5",
+  "set": 1,
+  "q": "water (1000 kg/m^3) is being pumped at 0.0300 m^3/s from a tank at height 0.0 m that's open to air into a higher tank at 28.0 m that's pressurised to 50.0 kPa (gauge). the pipe is 0.150 m across and 120.0 m long in total, Darcy friction factor 0.022. there's an entrance (K = 0.50), three 90 degree elbows (K = 0.30 each) and an exit (K = 1.00). take g = 9.81 m/s^2. how fast is the water going in the pipe on average, what's the total head loss from friction plus fittings, and what pump head and hydraulic power (kW) do you need?",
+  "want": [
+   "1.6977",
+   "2.9378",
+   "36.035",
+   "10.605"
+  ]
+ },
+ {
+  "id": "r5",
+  "set": 1,
+  "q": "An upper reservoir, maintained at a gauge pressure of 50.0 kPa with its level at z_2 = 28.0 m, is supplied by pumping from a lower reservoir at z_1 = 0.0 m that is vented to the atmosphere. The discharge is Q = 0.0300 m^3 s^-1 of water (density 1000 kg m^-3; g = 9.81 m s^-2). The connecting line has a diameter of 150 mm (0.150 m), a total length of 120.0 m and a Darcy friction factor of 0.022, with minor losses due to the entrance (K_e = 0.50), three 90° elbows (K_b = 0.30 apiece) and the exit (K_x = 1.00). Determine the mean velocity, the overall major and minor head loss, the pump head required, and the hydraulic power of the pump expressed in kW.",
+  "want": [
+   "1.6977",
+   "2.9378",
+   "36.035",
+   "10.605"
+  ]
+ },
+ {
+  "id": "r5",
+  "set": 1,
+  "q": "Pipe system: D = 0.150 m, L = 120.0 m, f = 0.022 (Darcy), K_entrance = 0.50, K_elbow = 0.30 (there are three 90° elbows), K_exit = 1.00. It carries water (ρ = 1000 kg/m^3) at Q = 0.0300 m^3/s, pumped from a lower open-to-atmosphere reservoir at elevation 0.0 m to an upper one at 28.0 m pressurized to 50.0 kPa gauge. Use g = 9.81 m/s^2. Questions: What is the mean velocity v? What is the total head loss h_L (major + minor)? What pump head h_p is required, and what is P_hyd in kW?",
+  "want": [
+   "1.6977",
+   "2.9378",
+   "36.035",
+   "10.605"
+  ]
+ },
+ {
+  "id": "o0",
+  "set": 1,
+  "q": "A driver moving at 72.0 km/h spots a hazard. For 0.80 s of reaction time the car keeps a constant velocity, then the brakes give a constant deceleration of 4.50 m/s^2 until it stops completely. At the very moment the hazard is first seen, a second car located 150.0 m directly behind starts from rest, speeds up at a steady 2.50 m/s^2 for 10.0 s, and afterwards travels at constant velocity. (g = 9.81 m/s^2 is available if needed, though horizontal motion does not require it.) (1) Convert 72.0 km/h into m/s and find how far the first car goes while the driver reacts. (2) Find the first car's braking distance, its total stopping distance (reaction plus braking), and the total time taken to stop. (3) Where is the second car, and how fast is it going, at t = 10.0 s? (4) Does the second car overtake the stopped first car? If it does, at what time t after the hazard is first seen do they meet?",
+  "want": [
+   "20 m/s",
+   "16 m",
+   "44.44 m",
+   "60.44 m",
+   "5.244 s",
+   "125 m",
+   "25 m/s",
+   "13.42 s"
+  ]
+ },
+ {
+  "id": "o0",
+  "set": 1,
+  "q": "Given: initial speed of car 1 = 72.0 km/h; reaction time = 0.80 s (constant velocity); braking deceleration = 4.50 m/s² (until rest). Car 2: starts from rest at the instant the hazard is first seen, 150.0 m directly behind car 1; acceleration = 2.50 m/s² forward for 10.0 s, then constant velocity. g = 9.81 m/s² if needed (not needed for horizontal motion). Find: (a) 72.0 km/h in m/s and the reaction distance; (b) braking distance, total stopping distance (reaction + braking) and total time to stop for car 1; (c) position and velocity of car 2 at 10.0 s; (d) whether car 2 overtakes the stationary car 1 and, if so, the time t after first sighting at which they meet.",
+  "want": [
+   "20 m/s",
+   "16 m",
+   "44.44 m",
+   "60.44 m",
+   "5.244 s",
+   "125 m",
+   "25 m/s",
+   "13.42 s"
+  ]
+ },
+ {
+  "id": "o0",
+  "set": 1,
+  "q": "so this car's doing 72.0 km per hour and the driver sees something dangerous ahead. takes him 0.80 seconds to react (still going the same speed), then he brakes at a constant 4.50 m/s^2 till he's stopped. right when he first sees it, another car that's 150.0 m straight behind him starts from a standstill, accelerates at 2.50 m/s^2 for 10.0 s and then just cruises. (g = 9.81 m/s^2 if you want it, not really needed.) what's 72.0 km/h in m/s and how far does car one go during the reaction? what are its braking distance, total stopping distance (reaction + braking) and total stopping time? where's car two and what's its velocity at t = 10.0 s? and does car two get past the stopped car one, and if so, at what t after the hazard was spotted do they meet?",
+  "want": [
+   "20 m/s",
+   "16 m",
+   "44.44 m",
+   "60.44 m",
+   "5.244 s",
+   "125 m",
+   "25 m/s",
+   "13.42 s"
+  ]
+ },
+ {
+  "id": "o0",
+  "set": 1,
+  "q": "Two vehicles travel along the same straight horizontal road. The leading car has an initial speed of 72.0 km h^-1. Its driver notices a hazard, continues at constant velocity during a reaction time of 0.80 s, and then decelerates uniformly at 4.50 m s^-2 to rest. A second car, initially at rest 150.0 m directly behind the leading car, begins moving forward at the exact instant of the sighting with a uniform acceleration of 2.50 m s^-2 lasting 10.0 s, after which its velocity remains constant. (Take g = 9.81 m s^-2 if required; it is not required for horizontal motion.) Express the initial speed in m/s and determine the reaction distance. Determine the braking distance, the overall stopping distance including reaction, and the total stopping time. Determine the second car's position and velocity at t = 10.0 s. State whether the second car overtakes the halted first car and, if so, the time after the hazard is first seen at which they meet.",
+  "want": [
+   "20 m/s",
+   "16 m",
+   "44.44 m",
+   "60.44 m",
+   "5.244 s",
+   "125 m",
+   "25 m/s",
+   "13.42 s"
+  ]
+ },
+ {
+  "id": "o0",
+  "set": 1,
+  "q": "Kinematics question. Car A: moving at 72.0 km/h; after seeing a hazard it coasts at constant velocity for a 0.80 s reaction time, then brakes with constant deceleration 4.50 m/s^2 until fully stopped. Car B: 150.0 m directly behind A, at rest when A's driver first sees the hazard; from that instant it accelerates at 2.50 m/s^2 for 10.0 s and thereafter holds constant velocity. Use g = 9.81 m/s^2 if needed (horizontal motion doesn't need it). Calculate A's speed in m/s and its reaction distance; A's braking distance, total stopping distance (reaction + braking) and total time to stop; B's position and velocity at t = 10.0 s. Does B overtake the stopped A, and if so, at what time t measured from the first sighting do they meet?",
+  "want": [
+   "20 m/s",
+   "16 m",
+   "44.44 m",
+   "60.44 m",
+   "5.244 s",
+   "125 m",
+   "25 m/s",
+   "13.42 s"
+  ]
+ },
+ {
+  "id": "o1",
+  "set": 1,
+  "q": "Nitrogen and oxygen are mixed in a rigid steel cylinder of volume 12.0 L at 27.0 °C, with p(N2) = 2.40 atm and p(O2) = 456 mmHg. The cylinder is then warmed to 127.0 °C, and a valve opens briefly to let gas out until the total pressure falls to 2.50 atm at 127.0 °C. Use R = 0.082057 L*atm/(mol*K), M(N2) = 28.014 g/mol and M(O2) = 31.998 g/mol. (1) Convert the oxygen partial pressure to atm and give the total initial pressure at 27.0 °C. (2) Find the initial moles of N2, the initial moles of O2, and the total mass of gas in grams at the start. (3) What would the total pressure be at 127.0 °C if nothing escaped? (4) How many total moles of gas left through the valve when the pressure was brought down to 2.50 atm at 127.0 °C?",
+  "want": [
+   "3 atm",
+   "1.1693 mol",
+   "42.112 g",
+   "3.9995 atm",
+   "0.54801 mol"
+  ]
+ },
+ {
+  "id": "o1",
+  "set": 1,
+  "q": "Data:\n- rigid steel cylinder, V = 12.0 L\n- gases: N2 and O2\n- initial temperature: 27.0 degrees Celsius\n- partial pressure N2: 2.40 atm\n- partial pressure O2: 456 mm Hg\n- final temperature: 127.0 °C\n- final total pressure after brief venting through a valve: 2.50 atm (at 127.0 °C)\n- R = 0.082057 L·atm·mol^-1·K^-1\n- molar masses: N2 28.014 g/mol, O2 31.998 g/mol\nFind: (a) O2 pressure in atm and the initial total pressure; (b) initial n(N2), n(O2) and total gas mass in g; (c) total pressure after heating to 127.0 °C before any venting; (d) total moles of gas that escaped.",
+  "want": [
+   "3 atm",
+   "1.1693 mol",
+   "42.112 g",
+   "3.9995 atm",
+   "0.54801 mol"
+  ]
+ },
+ {
+  "id": "o1",
+  "set": 1,
+  "q": "there's a 12.0 L rigid steel tank with N2 and O2 in it at 27.0 °C. the N2 partial pressure is 2.40 atm, the O2 one is 456 mmHg. then you heat it to 127.0 °C and a valve pops open for a bit, letting gas out till the total pressure is down to 2.50 atm (still 127.0 °C). R = 0.082057 L*atm/(mol*K), N2 is 28.014 g/mol, O2 is 31.998 g/mol. so: what's the O2 pressure in atm and the total starting pressure? how many moles of N2 and of O2 were there at the start, and what's the total mass in grams? what would the pressure have been at 127.0 °C with no leak? and how many moles of gas got out altogether?",
+  "want": [
+   "3 atm",
+   "1.1693 mol",
+   "42.112 g",
+   "3.9995 atm",
+   "0.54801 mol"
+  ]
+ },
+ {
+  "id": "o1",
+  "set": 1,
+  "q": "A 12.0-litre rigid cylinder made of steel contains a gaseous mixture of N2 and O2 at a temperature of 27.0 °C; the respective partial pressures are 2.40 atm and 456 torr (mmHg). Subsequently, the contents are heated to 127.0 °C while a valve is opened momentarily, and gas is released until the total pressure at 127.0 °C has decreased to 2.50 atm. Taking R as 0.082057 L atm mol^-1 K^-1 and the molar masses of nitrogen (N2) and oxygen (O2) as 28.014 and 31.998 g mol^-1, determine: the total initial pressure, after expressing the O2 partial pressure in atm; the initial amounts in moles of each gas and the total initial mass of gas in grams; the total pressure that would exist at 127.0 °C had no gas escaped; and the total number of moles of gas that escaped.",
+  "want": [
+   "3 atm",
+   "1.1693 mol",
+   "42.112 g",
+   "3.9995 atm",
+   "0.54801 mol"
+  ]
+ },
+ {
+  "id": "o1",
+  "set": 1,
+  "q": "Consider a gas mixture (N2 + O2) sealed in a rigid 12.0 L steel cylinder. Initially T = 27.0 °C, P_N2 = 2.40 atm, P_O2 = 456 mmHg. It is heated to T = 127.0 °C, and during this a valve opens briefly so that gas is released until P_total = 2.50 atm at 127.0 °C. [R = 0.082057 L atm/(mol K); N2: 28.014 g/mol; O2: 31.998 g/mol] Answer these: What is the initial total pressure at 27.0 °C (convert P_O2 to atm first)? What are the initial moles of N2 and O2 and the total gas mass in grams? Before venting, what total pressure would be reached at 127.0 °C with no gas lost? How many moles in total escaped through the valve?",
+  "want": [
+   "3 atm",
+   "1.1693 mol",
+   "42.112 g",
+   "3.9995 atm",
+   "0.54801 mol"
+  ]
+ },
+ {
+  "id": "o2",
+  "set": 1,
+  "q": "Water of density 1000 kg/m^3 flows steadily from a large open reservoir into a pipe that runs from horizontal to elevated; take g = 9.81 m/s^2. The reservoir surface is 12.0 m above the pipe centerline at section 1, where the diameter is 0.160 m. The pipe then climbs 4.50 m and contracts to 0.0800 m diameter at section 2, where it discharges to atmosphere (101.325 kPa). Treat the flow as frictionless in parts 1 and 2; for part 3 use Darcy f = 0.024, total equivalent length L = 35.0 m and average diameter D_avg = 0.120 m. (1) Apply Bernoulli between the reservoir surface and section 2 to get the ideal exit velocity v_2. (2) Find the flow rate Q for that v_2 in m^3/s and in L/s. (3) Compute the head loss h_f = f * (L / D_avg) * (v^2 / (2 * g)) with v_2 as a first estimate, then find the corrected discharge velocity. (4) If the actual flow rate is 0.0450 m^3/s, what is the gauge pressure at section 1, ignoring losses between the reservoir and section 1?",
+  "want": [
+   "12.13 m/s",
+   "60.97 L/s",
+   "52.5 m",
+   "4.289 m/s",
+   "115.2 kPa"
+  ]
+ },
+ {
+  "id": "o2",
+  "set": 1,
+  "q": "Given:\n- water: ρ = 1000 kg/m³, steady flow; g = 9.81 m/s²\n- large open reservoir, surface 12.0 m above the section 1 centerline\n- section 1 diameter: 0.160 m\n- rise from section 1 to section 2: 4.50 m\n- section 2 diameter: 0.0800 m, discharging at atmospheric pressure (101.325 kPa)\n- the pipe is horizontal-to-elevated\n- parts 1–2: frictionless\n- part 3: Darcy f = 0.024, total equivalent L = 35.0 m, D_avg = 0.120 m\nFind: 1) ideal discharge velocity v_2 (Bernoulli, reservoir surface to section 2); 2) volumetric flow rate Q at v_2, in m³/s and L/s; 3) head loss h_f = f(L/D_avg)(v²/(2g)) using v_2 as the first estimate, and the corrected discharge velocity; 4) gauge pressure at section 1 when the actual Q = 0.0450 m³/s (no losses between reservoir and section 1).",
+  "want": [
+   "12.13 m/s",
+   "60.97 L/s",
+   "52.5 m",
+   "4.289 m/s",
+   "115.2 kPa"
+  ]
+ },
+ {
+  "id": "o2",
+  "set": 1,
+  "q": "a big open tank feeds water (1000 kg/m^3) steadily through a pipe. the water surface is 12.0 m above the pipe's centre at point 1, where the pipe is 0.160 m wide. after that the pipe goes up 4.50 m and necks down to 0.0800 m at point 2, spilling out into the air (101.325 kPa). g = 9.81 m/s^2. ignore friction for the first two bits: using Bernoulli from the tank surface to point 2, what's the ideal exit speed v_2, and what flow rate Q does that give in both m^3/s and L/s? then with Darcy f = 0.024, total equivalent length 35.0 m and average diameter 0.120 m, work out h_f = f * (L / D_avg) * (v^2 / (2 * g)) using v_2 as a first guess and get the corrected exit velocity. finally, if the real flow is 0.0450 m^3/s, what's the gauge pressure at point 1 (no losses between tank and point 1)?",
+  "want": [
+   "12.13 m/s",
+   "60.97 L/s",
+   "52.5 m",
+   "4.289 m/s",
+   "115.2 kPa"
+  ]
+ },
+ {
+  "id": "o2",
+  "set": 1,
+  "q": "Steady flow of water (density 1000 kg m^-3, g = 9.81 m s^-2) occurs from a large reservoir, open to the air, through a horizontal-to-elevated pipeline. At section 1 the bore is 160 mm (0.160 m) and the centreline lies 12.0 m below the free surface. Section 2 lies 4.50 m higher than section 1, has a bore of 80.0 mm (0.0800 m), and is the outlet to atmospheric pressure, 101.325 kPa. Assuming no friction, determine by Bernoulli's equation (free surface to section 2) the theoretical efflux velocity v_2 and the corresponding volumetric flow rate Q, quoted in m^3/s and also L/s. Next, taking a Darcy friction factor of 0.024, a total equivalent length of 35.0 m and a mean diameter of 0.120 m, evaluate the head loss h_f = f * (L / D_avg) * (v^2 / (2 * g)) with v_2 as the initial estimate and hence the corrected discharge velocity. Lastly, for an actual flow rate of 0.0450 m^3/s, calculate the gauge pressure at section 1, neglecting any losses upstream of it.",
+  "want": [
+   "12.13 m/s",
+   "60.97 L/s",
+   "52.5 m",
+   "4.289 m/s",
+   "115.2 kPa"
+  ]
+ },
+ {
+  "id": "o2",
+  "set": 1,
+  "q": "Pipe flow problem. An open reservoir (large) has its surface 12.0 m above the centerline of section 1 (diameter 0.160 m). Downstream, the pipe gains 4.50 m in elevation and reduces to 0.0800 m diameter at section 2, exiting to the atmosphere at 101.325 kPa. The fluid is water, 1000 kg/m^3, in steady flow, g = 9.81 m/s^2; the pipe is horizontal-to-elevated. Calculate the ideal v_2 from Bernoulli (surface to section 2, frictionless). Calculate Q for that velocity in m^3/s and L/s (frictionless too). Then include friction using f = 0.024 (Darcy), L_total,equivalent = 35.0 m and D_avg = 0.120 m: find h_f = f * (L / D_avg) * (v^2 / (2 * g)), first estimating with v = v_2, and then the corrected exit velocity. Then find the section 1 gauge pressure for an actual flow of 0.0450 m^3/s, with losses from reservoir to section 1 neglected.",
+  "want": [
+   "12.13 m/s",
+   "60.97 L/s",
+   "52.5 m",
+   "4.289 m/s",
+   "115.2 kPa"
+  ]
+ },
+ {
+  "id": "o3",
+  "set": 1,
+  "q": "A 5.00 g Fe/Al mixture reacts with 250.0 mL of 1.50 M hydrochloric acid, an excess. When the reaction has finished, 4.62 L of H2 has been collected over water at 25.0 °C, with a total atmospheric pressure of 755.0 mmHg. The vapor pressure of water at 25.0 °C is 23.8 mmHg and R = 0.082057 L*atm/(mol*K). Molar masses: Fe 55.845 g/mol, Al 26.982 g/mol, Cu 63.546 g/mol. (1) How many moles of dry H2 were collected? (2) What are the mass and mass percent of Fe and of Al in the original 5.00 g? (3) How many moles of HCl remain unreacted, and what volume in mL of 0.800 M NaOH is needed to neutralize that excess? (4) The H2 is dried and passed over excess hot CuO (CuO + H2 -> Cu + H2O). With an 88.5% yield, what mass of copper is obtained?",
+  "want": [
+   "0.18168 mol",
+   "2.4452 g",
+   "2.5548 g",
+   "0.011636 mol",
+   "14.545 mL",
+   "10.217 g"
+  ]
+ },
+ {
+  "id": "o3",
+  "set": 1,
+  "q": "Data:\n- alloy/mixture mass (Fe + Al): 5.00 g\n- HCl(aq): 250.0 mL, 1.50 mol/L (in excess)\n- H2 collected over water after complete reaction: 4.62 L total\n- temperature: 25.0 °C\n- total atmospheric pressure: 755.0 mm Hg\n- water vapor pressure at 25.0 °C: 23.8 mm Hg\n- R = 0.082057 L·atm/(mol·K)\n- M(Fe) = 55.845 g/mol; M(Al) = 26.982 g/mol; M(Cu) = 63.546 g/mol\n- back-titrant: 0.800 M NaOH\n- CuO reduction: CuO + H2 -> Cu + H2O, 88.5% yield\nRequired: moles of dry H2; mass and % by mass of each metal; moles of leftover HCl and mL of NaOH to neutralise it; mass of Cu(s) formed when the dried H2 is passed over excess heated CuO.",
+  "want": [
+   "0.18168 mol",
+   "2.4452 g",
+   "2.5548 g",
+   "0.011636 mol",
+   "14.545 mL",
+   "10.217 g"
+  ]
+ },
+ {
+  "id": "o3",
+  "set": 1,
+  "q": "we dumped 5.00 g of an iron + aluminium mix into 250.0 ml of 1.50 M HCl (more than enough acid). once it finished reacting we'd collected 4.62 L of H2 over water at 25.0 °C, total air pressure 755.0 mmHg. water's vapour pressure at that temp is 23.8 mmHg, R = 0.082057 L*atm/(mol*K), Fe = 55.845 g/mol, Al = 26.982 g/mol. how many moles of dry H2 is that? how much Fe and Al (grams and mass %) was in the 5.00 g? how many mol of HCl are still unreacted, and how many mL of 0.800 M NaOH would neutralise it? and if you dry the H2 and run it over extra heated CuO (CuO + H2 -> Cu + H2O) with 88.5% yield, how many grams of Cu (63.546 g/mol) do you get?",
+  "want": [
+   "0.18168 mol",
+   "2.4452 g",
+   "2.5548 g",
+   "0.011636 mol",
+   "14.545 mL",
+   "10.217 g"
+  ]
+ },
+ {
+  "id": "o3",
+  "set": 1,
+  "q": "An excess of dilute hydrochloric acid (250.0 cm^3, 1.50 mol dm^-3) was added to 5.00 g of a mixture containing only iron and aluminium. On completion of the reaction, the hydrogen gas, collected over water at 25.0 °C under a total atmospheric pressure of 755.0 mmHg, occupied 4.62 dm^3. At this temperature the saturated vapour pressure of water is 23.8 mmHg. Take R = 0.082057 L atm mol^-1 K^-1 and relative molar masses Fe = 55.845 g mol^-1, Al = 26.982 g mol^-1. Calculate the amount of dry hydrogen collected, then the mass and percentage by mass of iron and of aluminium in the original sample. Find the moles of acid left unreacted and the volume, in mL, of 0.800 mol dm^-3 sodium hydroxide required to neutralise it. The hydrogen is then dried and passed over an excess of heated copper(II) oxide, CuO + H2 -> Cu + H2O; if the yield is 88.5%, what mass of copper (M = 63.546 g mol^-1) results?",
+  "want": [
+   "0.18168 mol",
+   "2.4452 g",
+   "2.5548 g",
+   "0.011636 mol",
+   "14.545 mL",
+   "10.217 g"
+  ]
+ },
+ {
+  "id": "o3",
+  "set": 1,
+  "q": "Iron and aluminium make up a mixture weighing 5.00 g. It is treated with excess acid, namely 250.0 mL of 1.50 M HCl, and after completion the gas collected over water measures 4.62 L of H2 (wet) at 25.0 °C and 755.0 mmHg total atmospheric pressure. [P_water(25.0 °C) = 23.8 mmHg; R = 0.082057 L*atm/(mol*K); Fe: 55.845 g/mol; Al: 26.982 g/mol] 1. Calculate moles of dry H2. 2. Determine the composition: grams and mass percentage of Fe and of Al. 3. Determine the unreacted HCl in moles and the mL of 0.800 M NaOH needed for neutralization of it. 4. Suppose that hydrogen, after drying, reduces excess heated CuO via CuO + H2 -> Cu + H2O in 88.5% yield; find the mass of Cu(s) obtained, using M(Cu) = 63.546 g/mol.",
+  "want": [
+   "0.18168 mol",
+   "2.4452 g",
+   "2.5548 g",
+   "0.011636 mol",
+   "14.545 mL",
+   "10.217 g"
+  ]
+ },
+ {
+  "id": "o4",
+  "set": 1,
+  "q": "An electrochemical cell with inert electrodes holds 1.00 L of aqueous CuSO4, initially 0.500 M, buffered at pH = 2.00 and kept at 298.15 K. A steady current of 5.00 A runs for 2.00 hours. Data: F = 96485 C/mol; M(Cu) = 63.546 g/mol; E°(Cu^2+/Cu) = +0.340 V for Cu^2+(aq) + 2e^- <=> Cu(s); E°(O2/H2O) = +1.229 V for O2(g) + 4H^+(aq) + 4e^- <=> 2H2O(l). The cathode current efficiency for plating Cu is 92.0% (neglect volume changes), the O2 partial pressure at the anode is 0.21 bar, and overpotentials are ignored. (1) With the post-electrolysis [Cu^2+] = 0.3284 M, use the Nernst equation to find E_cathode and E_anode, then E_cell = E_cathode - E_anode. (2) How many coulombs in total are needed to use up all of the initial Cu^2+ at 92.0% efficiency? (3) After the Cu^2+ is gone from the acidic solution, which cathode reaction takes over as thermodynamically/kinetically dominant?",
+  "want": [
+   "-0.775 V",
+   "104875 C",
+   "hydrogen evolution"
+  ]
+ },
+ {
+  "id": "o4",
+  "set": 1,
+  "q": "Given:\n- V = 1.00 L; initial [CuSO4] = 0.500 mol/L; buffered pH 2.00; T = 298.15 K; inert electrodes\n- I = 5.00 A (constant), t = 2.00 h\n- F = 96485 C mol^-1; Cu molar mass 63.546 g mol^-1\n- Cu^2+(aq) + 2e^- <=> Cu(s): E° = +0.340 V\n- O2(g) + 4H^+(aq) + 4e^- <=> 2H2O(l): E° = +1.229 V\n- cathodic current efficiency (Cu deposition): 92.0%; volume change ignored\n- p(O2) at anode = 0.21 bar; no overpotentials\n- [Cu^2+] after electrolysis: 0.3284 M\nFind: (a) E_cathode, E_anode (Nernst) and E_cell = E_cathode - E_anode, using that final concentration; (b) total charge in C to exhaust all the initial Cu^2+ at the stated 92.0% efficiency; (c) the next dominant cathode reaction (thermodynamically/kinetically) once Cu^2+ runs out in the acidic medium.",
+  "want": [
+   "-0.775 V",
+   "104875 C",
+   "hydrogen evolution"
+  ]
+ },
+ {
+  "id": "o4",
+  "set": 1,
+  "q": "so we're electrolysing 1.00 L of 0.500 M copper sulfate, pH buffered to 2.00, at 298.15 K, inert electrodes, pushing a constant 5.00 A through for 2.00 h. use F = 96485 C/mol, Cu = 63.546 g/mol, E° for Cu^2+ + 2e^- <=> Cu is +0.340 V and for O2 + 4H^+ + 4e^- <=> 2H2O it's +1.229 V. copper plating is 92.0% current efficient at the cathode (don't worry about volume changes), O2 at the anode is at 0.21 bar, skip overpotentials. after electrolysis [Cu^2+] is 0.3284 M, so what are E_cathode and E_anode from Nernst, and E_cell = E_cathode - E_anode? how much charge in coulombs would it take to get rid of all the starting Cu^2+ at 92.0% efficiency? and once it's all gone (solution's acidic), what reaction mainly happens at the cathode next, thermodynamically/kinetically?",
+  "want": [
+   "-0.775 V",
+   "104875 C",
+   "hydrogen evolution"
+  ]
+ },
+ {
+  "id": "o4",
+  "set": 1,
+  "q": "A solution of volume 1.00 L, initially 0.500 mol dm^-3 in copper(II) sulfate and held at pH 2.00 by a buffer, is electrolysed between inert electrodes at 298.15 K using a constant current of 5.00 amperes for a duration of 2.00 hours. Take the Faraday constant as 96485 C/mol and the molar mass of copper as 63.546 g/mol. The standard reduction potentials are +0.340 V for the Cu^2+/Cu couple (Cu^2+ + 2e^- <=> Cu) and +1.229 V for oxygen/water (O2 + 4H^+ + 4e^- <=> 2H2O). Assume a 92.0% cathode current efficiency for copper deposition, negligible volume change, an anodic O2 partial pressure of 0.21 bar and no overpotentials. Using [Cu^2+] = 0.3284 M after electrolysis, apply the Nernst equation to obtain the cathode and anode potentials and hence E_cell = E_cathode - E_anode. Calculate the total charge required to deplete the initial Cu^2+ completely at this efficiency. Identify the cathodic reaction that becomes thermodynamically/kinetically dominant after Cu^2+ is exhausted in the acidic solution.",
+  "want": [
+   "-0.775 V",
+   "104875 C",
+   "hydrogen evolution"
+  ]
+ },
+ {
+  "id": "o4",
+  "set": 1,
+  "q": "Electrolysis question (inert electrodes, T = 298.15 K). Electrolyte: 1.00 L aqueous CuSO4, starting concentration 0.500 M, pH buffered at 2.00. Current: 5.00 A, constant, 2.00 hours. Constants: F = 96485 C/mol, M_Cu = 63.546 g/mol. Half-reactions (reduction): Cu^2+(aq) + 2e^- <=> Cu(s), +0.340 V; O2(g) + 4H^+(aq) + 4e^- <=> 2H2O(l), +1.229 V. Other assumptions: 92.0% of cathode current deposits Cu, volume is unchanged, anode p(O2) = 0.21 bar, overpotentials neglected. Questions: What are E_cathode, E_anode and E_cell (= E_cathode - E_anode) from the Nernst equation when [Cu^2+] has fallen to the post-electrolysis value of 0.3284 M? What charge, in coulombs, would fully consume the initial Cu^2+ at 92.0% efficiency? Which cathode reaction dominates next (thermodynamically/kinetically) once the Cu^2+ is used up in the acidic solution?",
+  "want": [
+   "-0.775 V",
+   "104875 C",
+   "hydrogen evolution"
+  ]
+ },
+ {
+  "id": "r2",
+  "set": 2,
+  "q": "hey can you help me with this one? i've got 12.5 grams of impure zinc sulfide, it's 84.0% ZnS by mass and the rest is inert gangue. it gets roasted completely in excess oxygen: 2ZnS(s) + 3O2(g) -> 2ZnO(s) + 2SO2(g). all the SO2 gas is then absorbed in 250 mL of 0.450 mol/L NaOH to make Na2SO3 (assume it's all absorbed as sulfite, no bisulfite). separately, the ZnO solid is dissolved in 180 mL of 1.20 mol/L HCl.\nmolar masses (g/mol): ZnS 97.47, ZnO 81.38, NaOH 40.00, HCl 36.46, Na2SO3 126.04\n(1) in the step where SO2 is absorbed by NaOH, which reagent is limiting and what mass of Na2SO3 forms?\n(2) how many mol of HCl are left unreacted after the ZnO dissolves?\n(3) if 5% of the SO2 oxidizes to SO3 before it gets absorbed, how does that change the moles of NaOH remaining?",
+  "want": [
+   "Limiting reagent = NaOH",
+   "7.0898 g",
+   "0.000549",
+   "no change, 0 mol"
+  ]
+ },
+ {
+  "id": "r2",
+  "set": 2,
+  "q": "Data:\n- impure ZnS sample: mass 12.5 g\n- ZnS content: 84.0 % by mass (remainder is inert gangue)\n- roasting: complete, excess O2, 2ZnS(s) + 3O2(g) -> 2ZnO(s) + 2SO2(g)\n- SO2(g) produced is absorbed into NaOH solution, 250 ml, 0.450 M, forming Na2SO3 (complete absorption to sulfite; assume no bisulfite)\n- ZnO(s) produced is separately dissolved in HCl solution, 180 ml, 1.20 M\n- M(ZnS) = 97.47 g/mol; M(ZnO) = 81.38 g/mol; M(NaOH) = 40.00 g/mol; M(HCl) = 36.46 g/mol; M(Na2SO3) = 126.04 g/mol\n\nFind:\na) the limiting reagent in the SO2 + NaOH absorption, and the mass of Na2SO3 formed\nb) the moles of HCl remaining unreacted once the ZnO has dissolved\nc) the change in remaining moles of NaOH if 5% of the SO2 is oxidized to SO3 prior to absorption",
+  "want": [
+   "Limiting reagent = NaOH",
+   "7.0898 g",
+   "0.000549",
+   "no change, 0 mol"
+  ]
+ },
+ {
+  "id": "r2",
+  "set": 2,
+  "q": "Question 4. An ore specimen of mass 12.5 g contains 84.0% zinc sulfide by mass, the balance being inert gangue. The specimen is completely roasted in an excess of oxygen according to the equation 2ZnS(s) + 3O2(g) -> 2ZnO(s) + 2SO2(g). The sulfur dioxide evolved is passed into 250 cm^3 of 0.450 mol dm^-3 sodium hydroxide, where it is completely absorbed to give sodium sulfite, Na2SO3 (no bisulfite is formed). The zinc oxide residue is dissolved separately in 180 cm^3 of 1.20 mol dm^-3 hydrochloric acid. [Molar masses in g/mol: ZnS = 97.47; ZnO = 81.38; NaOH = 40.00; HCl = 36.46; Na2SO3 = 126.04]\n(i) State which reagent is limiting in the absorption of SO2 by NaOH and calculate the mass of sodium sulfite produced.\n(ii) Calculate the amount, in moles, of HCl that remains unreacted after the ZnO is dissolved.\n(iii) Suppose 5% of the SO2 is oxidised to SO3 before absorption. How does this change the number of moles of NaOH remaining?",
+  "want": [
+   "Limiting reagent = NaOH",
+   "7.0898 g",
+   "0.000549",
+   "no change, 0 mol"
+  ]
+ },
+ {
+  "id": "r2",
+  "set": 2,
+  "q": "In excess O2, a sample of impure zinc sulfide is roasted to completion (2ZnS(s) + 3O2(g) -> 2ZnO(s) + 2SO2(g)). The sample weighs 12.5 g and is 84.0% ZnS by mass; the gangue is inert. NaOH solution (0.450 M, 250 mL) is used to absorb the resulting SO2 completely as Na2SO3, with no bisulfite assumed, while the ZnO is separately dissolved in HCl (1.20 M, 180 mL). Use ZnS 97.47 g/mol, ZnO 81.38 g/mol, NaOH 40.00 g/mol, HCl 36.46 g/mol and Na2SO3 126.04 g/mol.\n\nFirst, identify the limiting reagent for the SO2/NaOH absorption step and work out the mass of Na2SO3 formed. Second, determine how many moles of HCl are left over after the ZnO dissolves. Third, explain how the remaining moles of NaOH would change if 5% of the SO2 oxidized to SO3 before being absorbed.",
+  "want": [
+   "Limiting reagent = NaOH",
+   "7.0898 g",
+   "0.000549",
+   "no change, 0 mol"
+  ]
+ },
+ {
+  "id": "r3",
+  "set": 2,
+  "q": "From the top of a cliff that stands 45.0 m above flat ground, a projectile is fired with a speed of 38.0 m/s at an angle of 32.0 degrees above the horizontal. At the instant of launch (t = 0), a rover located 195.0 m downrange starts moving away from the cliff at a steady 6.50 m/s. Take g = 9.81 m/s² and ignore air resistance.\n(a) Determine how long the projectile takes to reach ground level (y = 0) and its horizontal range.\n(b) What is the greatest height above the ground that the projectile reaches?\n(c) Does the projectile strike the rover when it hits the ground? If it doesn't, how far apart are they at that moment?",
+  "want": [
+   "5.712 s",
+   "184.1 m",
+   "65.67 m",
+   "48.06 m"
+  ]
+ },
+ {
+  "id": "r3",
+  "set": 2,
+  "q": "ok so physics hw: something gets launched off a 45.0 meter high cliff (ground below is level) at 38.0 meters per second, 32.0° above horizontal. at t=0 there's a rover 195.0 meters downrange that drives away from the cliff at a constant 6.50 m/s. g is 9.81 m/s^2, no air resistance.\n1) time of flight till it hits the ground (y=0) + horizontal range?\n2) max height above the ground?\n3) does it hit the rover when it lands? if not what's the distance between them right then",
+  "want": [
+   "5.712 s",
+   "184.1 m",
+   "65.67 m",
+   "48.06 m"
+  ]
+ },
+ {
+  "id": "r3",
+  "set": 2,
+  "q": "Given:\n* launch height: 45.0 m (cliff above level ground)\n* initial speed: 38.0 m/s\n* launch angle: 32.0° above horizontal\n* rover position at t = 0: 195.0 m downrange\n* rover velocity: 6.50 m/s, constant, directed away from the cliff\n* g = 9.81 m/s^2; air resistance neglected\n\nRequired:\n1. Flight time to ground level (y = 0) and horizontal range of the projectile.\n2. Maximum height above ground attained.\n3. Whether the projectile hits the rover at ground impact, and if not, the separation distance at that instant.",
+  "want": [
+   "5.712 s",
+   "184.1 m",
+   "65.67 m",
+   "48.06 m"
+  ]
+ },
+ {
+  "id": "r3",
+  "set": 2,
+  "q": "A rover sits 195.0 m downrange of a cliff and, starting at t = 0, moves farther away from it at a constant 6.50 m s^-1. At that same moment a projectile leaves the cliff top, 45.0 m above the level ground, with velocity 38.0 m s^-1 directed 32.0° above the horizontal. Neglecting air drag and using g = 9.81 m s^-2, calculate the projectile's time of flight to y = 0 (ground level) and its horizontal range, and also the maximum height above ground that it reaches. Finally, decide whether it hits the rover on impact with the ground; if it does not, give the separation between them at that instant.",
+  "want": [
+   "5.712 s",
+   "184.1 m",
+   "65.67 m",
+   "48.06 m"
+  ]
+ },
+ {
+  "id": "r4",
+  "set": 2,
+  "q": "Carbon dioxide (5.00 mol) is held in a 2.50 litre container at a temperature of 350.0 K. The van der Waals constants for CO2 are a = 3.658 L²·bar/mol² and b = 0.04286 L/mol, and R = 0.083145 L·bar/(mol·K).\na) What pressure, in bar, does the ideal gas law predict?\nb) What pressure, in bar, does the van der Waals equation give, and what is the percentage deviation from ideal behaviour?\nc) The gas then undergoes a reversible adiabatic expansion to 10.0 L. Taking gamma = 1.30 (ideal approximation), estimate the final temperature and the final pressure.",
+  "want": [
+   "58.201 bar",
+   "49.026 bar",
+   "-15.765",
+   "230.91 K",
+   "9.5997 bar"
+  ]
+ },
+ {
+  "id": "r4",
+  "set": 2,
+  "q": "can u solve this pls: 5.00 moles of CO2 in a 2.50 L vessel at 350.0 K. vdW constants a=3.658 L^2 bar mol^-2, b=0.04286 L mol^-1, use R=0.083145 L bar mol^-1 K^-1.\nfirst find P with PV=nRT (bar). then find P with van der waals (bar) and the % deviation from ideal. last, if it expands reversibly + adiabatically to 10.0 L with γ = 1.30 (ideal approx), estimate final T and P",
+  "want": [
+   "58.201 bar",
+   "49.026 bar",
+   "-15.765",
+   "230.91 K",
+   "9.5997 bar"
+  ]
+ },
+ {
+  "id": "r4",
+  "set": 2,
+  "q": "Given data\nn(CO2) = 5.00 mol\nV1 = 2.50 L\nT1 = 350.0 K\na = 3.658 L^2*bar/mol^2\nb = 0.04286 L/mol\nR = 0.083145 L*bar/(mol*K)\nV2 = 10.0 L (after reversible adiabatic expansion)\ngamma = 1.30 (ideal approximation)\n\nTasks\n1. Ideal-gas pressure of the initial state, in bar.\n2. Van der Waals pressure of the initial state, in bar, together with the percent deviation from ideal behavior.\n3. Estimated final temperature and final pressure after the expansion.",
+  "want": [
+   "58.201 bar",
+   "49.026 bar",
+   "-15.765",
+   "230.91 K",
+   "9.5997 bar"
+  ]
+ },
+ {
+  "id": "r4",
+  "set": 2,
+  "q": "Using R = 0.083145 L bar K^-1 mol^-1, consider a vessel of volume 2.50 L containing a 5.00 mol sample of carbon dioxide at 350.0 K. Compute its pressure (in bar) first by treating it as an ideal gas and then from the van der Waals equation, for which a = 3.658 L^2 bar/mol^2 and b = 0.04286 L/mol, and report the percentage by which the latter deviates from ideal behavior. Afterwards, suppose the gas is expanded reversibly and adiabatically until its volume is 10.0 L. With γ = 1.30 and the ideal approximation, what are the approximate final temperature and pressure?",
+  "want": [
+   "58.201 bar",
+   "49.026 bar",
+   "-15.765",
+   "230.91 K",
+   "9.5997 bar"
+  ]
+ },
+ {
+  "id": "r5",
+  "set": 2,
+  "q": "A pump moves water at a flow rate of 0.0300 m^3/s from a lower reservoir, which is open to the atmosphere and at elevation z1 = 0.0 m, up to a higher reservoir at z2 = 28.0 m that is pressurized to 50.0 kPa (gauge). The water density is 1000 kg/m^3 and g = 9.81 m/s^2. The pipe has a diameter of 0.150 m, a total length of 120.0 m and a Darcy friction factor of 0.022. Minor losses: entrance K = 0.50, three 90° elbows with K = 0.30 each, and exit K = 1.00.\n(a) Find the average velocity of the flow in the pipe.\n(b) Find the total head loss (major plus minor), h_L.\n(c) Determine the pump head required, h_p, and the hydraulic power of the pump, P_hyd, in kW.",
+  "want": [
+   "1.6977",
+   "2.9378",
+   "36.035",
+   "10.605"
+  ]
+ },
+ {
+  "id": "r5",
+  "set": 2,
+  "q": "Pumping problem\n\nFluid: water, rho = 1000 kg/m³\ng = 9.81 m/s²\nQ = 0.0300 m³/s\n\nLower reservoir: z_1 = 0.0 m, open to atmosphere\nUpper reservoir: z_2 = 28.0 m, pressurized, 50.0 kPa gauge\n\nPipe: D = 150 mm, L = 120.0 m, f (Darcy) = 0.022\nFittings: entrance K_e = 0.50; 3 x 90° elbows, K_b = 0.30 each; exit K_x = 1.00\n\nCalculate:\n1) mean velocity v\n2) total major and minor head loss h_L\n3) required pump head h_p and hydraulic pump power P_hyd (kW)",
+  "want": [
+   "1.6977",
+   "2.9378",
+   "36.035",
+   "10.605"
+  ]
+ },
+ {
+  "id": "r5",
+  "set": 2,
+  "q": "hi, stuck on a fluids question. water (1000 kg/m^3, g=9.81 m/s^2) gets pumped at 30.0 L/s from a lower tank that's open to air (z1 = 0.0 m) into an upper tank at z2 = 28.0 m which is pressurised at 50.0 kPa gauge. pipe is 0.150 m diameter, 120.0 m long in total, darcy f = 0.022. minor loss coeffs are 0.50 for the entrance, 0.30 for each of the three 90 degree elbows and 1.00 for the exit. what's the mean velocity v in the pipe, the total head loss h_L (major + minor), and then the pump head h_p and hydraulic power P_hyd in kW?",
+  "want": [
+   "1.6977",
+   "2.9378",
+   "36.035",
+   "10.605"
+  ]
+ },
+ {
+  "id": "r5",
+  "set": 2,
+  "q": "Exam Question 3. A piping system of internal diameter 0.150 m and overall length 120.0 m (Darcy friction factor f = 0.022) conveys water from a reservoir open to the atmosphere, surface elevation z_1 = 0.0 m, to a second reservoir at elevation z_2 = 28.0 m whose pressure is 50.0 kPa above atmospheric. The discharge delivered by the pump is Q = 0.0300 m^3 s^-1. The system includes an entrance (K_e = 0.50), three 90-degree elbows (K_b = 0.30 per elbow) and an exit (K_x = 1.00). Take the density of water as 1000 kg m^-3 and g = 9.81 m s^-2.\nDetermine: (i) the mean velocity v of flow in the pipe; (ii) the total head loss h_L due to major and minor losses; (iii) the pump head h_p required and the hydraulic pump power P_hyd in kilowatts.",
+  "want": [
+   "1.6977",
+   "2.9378",
+   "36.035",
+   "10.605"
+  ]
+ },
+ {
+  "id": "o0",
+  "set": 2,
+  "q": "A driver travelling at 72.0 km/h spots a hazard ahead. For a reaction time of 0.80 s the car keeps moving at constant velocity; the brakes then give a constant deceleration of 4.50 m/s² until it stops completely. At the very moment the hazard is first seen, a second car, initially at rest 150.0 m directly behind the first, begins accelerating forward at 2.50 m/s² for 10.0 s and then continues at constant velocity. (g = 9.81 m/s² if needed, though it isn't for horizontal motion.)\n(a) Convert 72.0 km/h into m/s and find the distance covered by the first car during the reaction time.\n(b) Find the first car's braking distance, its total stopping distance (reaction plus braking) and the total time taken to stop.\n(c) Find the position and velocity of the second car at t = 10.0 s.\n(d) Does the second car overtake the stopped first car? If it does, at what time t after the hazard is first seen do they meet?",
+  "want": [
+   "20 m/s",
+   "16 m",
+   "44.44 m",
+   "60.44 m",
+   "5.244 s",
+   "125 m",
+   "25 m/s",
+   "13.42 s"
+  ]
+ },
+ {
+  "id": "o0",
+  "set": 2,
+  "q": "ok heres the q: car going 72.0 kph, driver sees a hazard, takes 0.80 sec to react (speed stays the same during that), then brakes at a constant 4.50 m/s^2 decel till fully stopped. exactly when he first sees the hazard a 2nd car that's 150.0 m straight behind starts from rest, speeds up at 2.50 m/s^2 for 10.0 sec and then just cruises at that speed. (g=9.81 if u need it but u dont for horizontal stuff)\n1. change 72.0 km/h to m/s + how far does car 1 go while reacting\n2. braking distance, total stopping distance (reaction+braking) and total time til it stops\n3. where is car 2 and how fast is it going at t=10.0 s\n4. does car 2 overtake the stopped car 1? if yes at what t after the hazard was first seen do they meet",
+  "want": [
+   "20 m/s",
+   "16 m",
+   "44.44 m",
+   "60.44 m",
+   "5.244 s",
+   "125 m",
+   "25 m/s",
+   "13.42 s"
+  ]
+ },
+ {
+  "id": "o0",
+  "set": 2,
+  "q": "Kinematics worksheet\n\nCar 1\n- initial speed: 72.0 km/hr\n- reaction time: 0.80 s (constant velocity)\n- braking deceleration: 4.50 m/s/s, constant, until at rest\n\nCar 2\n- starts from rest when car 1's driver first sees the hazard\n- initial position: 150.0 m directly behind car 1\n- acceleration: 2.50 m/s/s forward for 10.0 s, then constant velocity\n\ng = 9.81 m/s/s if needed (not required for horizontal motion)\n\nAnswer:\n1) Express 72.0 km/h in m/s; calculate car 1's reaction distance.\n2) Calculate car 1's braking distance, total stopping distance (reaction + braking) and total stopping time.\n3) Determine car 2's position and velocity at t = 10.0 s.\n4) Determine whether car 2 overtakes the stopped car 1 and, if so, the time t (measured from when the hazard is first seen) at which they meet.",
+  "want": [
+   "20 m/s",
+   "16 m",
+   "44.44 m",
+   "60.44 m",
+   "5.244 s",
+   "125 m",
+   "25 m/s",
+   "13.42 s"
+  ]
+ },
+ {
+  "id": "o0",
+  "set": 2,
+  "q": "Two cars are in line, the second one 150.0 m directly behind the first. The front car is moving at 72.0 km/h when its driver notices a hazard; at that exact instant the rear car, which is stationary, sets off forwards with a uniform acceleration of 2.50 m s^-2, maintained for 10.0 s, after which its velocity stays constant. The front driver needs 0.80 s to react, during which the speed is unchanged, and then brakes with a uniform deceleration of 4.50 m s^-2 to a complete standstill. You may use g = 9.81 m s^-2 if needed (it is not required for horizontal motion). Convert 72.0 km/h to m/s and calculate the distance the front car covers while the driver reacts. Then calculate its braking distance, its total stopping distance (reaction plus braking) and the total time until it stops. Next, find the rear car's position and velocity at t = 10.0 s. Lastly, does the rear car overtake the stopped front car, and if so, at what time t after the hazard is first seen do the two meet?",
+  "want": [
+   "20 m/s",
+   "16 m",
+   "44.44 m",
+   "60.44 m",
+   "5.244 s",
+   "125 m",
+   "25 m/s",
+   "13.42 s"
+  ]
+ },
+ {
+  "id": "o1",
+  "set": 2,
+  "q": "A mixture of nitrogen and oxygen is contained in a rigid steel cylinder of volume 12.0 L at 27.0 °C. The N2 has a partial pressure of 2.40 atm, while the O2 partial pressure is 456 mmHg. The cylinder is then heated to 127.0 °C, and during heating a valve opens briefly, letting gas out until the total pressure falls to 2.50 atm at 127.0 °C. (R = 0.082057 L·atm/(mol·K); N2 = 28.014 g/mol; O2 = 31.998 g/mol)\na) Convert the oxygen partial pressure to atm and find the total initial pressure at 27.0 °C.\nb) Calculate the initial moles of N2, the initial moles of O2 and the total mass in grams of gas originally in the cylinder.\nc) What would the total pressure have been at 127.0 °C if no gas had escaped?\nd) How many moles of gas in total escaped through the valve when the pressure was lowered to 2.50 atm at 127.0 °C?",
+  "want": [
+   "3 atm",
+   "1.1693 mol",
+   "42.112 g",
+   "3.9995 atm",
+   "0.54801 mol"
+  ]
+ },
+ {
+  "id": "o1",
+  "set": 2,
+  "q": "need help w gas laws!! theres a rigid steel tank, 12.0 liters, with N2 and O2 in it at 27.0 deg C. partial pressure of N2 = 2.40 atm, partial pressure of O2 = 456 mm Hg. then the mix is heated to 127.0 deg C while a valve opens for a moment and lets gas out till total pressure drops to 2.50 atm (at 127.0 deg C). R=0.082057 L atm/mol K, molar mass N2 28.014 g/mol, O2 31.998 g/mol\n1. initial total pressure (turn the O2 pressure into atm first) at 27.0\n2. initial moles of N2, moles of O2, and total grams of gas in the tank at the start\n3. what would the total pressure be at 127.0 if nothing escaped?\n4. how many total moles escaped thru the valve",
+  "want": [
+   "3 atm",
+   "1.1693 mol",
+   "42.112 g",
+   "3.9995 atm",
+   "0.54801 mol"
+  ]
+ },
+ {
+  "id": "o1",
+  "set": 2,
+  "q": "Given:\nV = 12.0 L (rigid steel cylinder)\nGases: N2 + O2\nT_initial = 27.0 °C\np(N2) = 2.40 atm\np(O2) = 456 torr (mmHg)\nT_final = 127.0 °C\nP_final = 2.50 atm, reached after a valve briefly opens and releases gas during the heating\nR = 0.082057 L atm K^-1 mol^-1\nM(N2) = 28.014 g mol^-1, M(O2) = 31.998 g mol^-1\n\nFind:\n(1) p(O2) in atm and the initial total pressure at 27.0 °C\n(2) n(N2), n(O2) initially, and the initial total mass of gas (g)\n(3) total pressure at 127.0 °C before venting, i.e. if no gas escaped\n(4) total moles of gas that escaped through the valve",
+  "want": [
+   "3 atm",
+   "1.1693 mol",
+   "42.112 g",
+   "3.9995 atm",
+   "0.54801 mol"
+  ]
+ },
+ {
+  "id": "o1",
+  "set": 2,
+  "q": "At 27.0 degrees Celsius, the partial pressures of oxygen and nitrogen inside a 12.0 dm^3 rigid steel cylinder are 456 mmHg and 2.40 atm respectively. The cylinder is subsequently heated to 127.0 degrees Celsius; a valve opens briefly and gas is released until the total pressure at 127.0 degrees Celsius has dropped to 2.50 atm. Taking R as 0.082057 L atm mol^-1 K^-1 and the molar masses of N2 and O2 as 28.014 and 31.998 g/mol, answer the following. What is the O2 partial pressure in atm, and what is the total initial pressure of the mixture at 27.0 degrees? How many moles of N2 and of O2 are present initially, and what is the total mass of gas in grams? If no gas were to escape, what total pressure would be reached at 127.0 degrees? And how many moles of gas, in total, escaped when the pressure was reduced to 2.50 atm?",
+  "want": [
+   "3 atm",
+   "1.1693 mol",
+   "42.112 g",
+   "3.9995 atm",
+   "0.54801 mol"
+  ]
+ },
+ {
+  "id": "o2",
+  "set": 2,
+  "q": "Water (ρ = 1000 kg/m³; g = 9.81 m/s²) flows steadily out of a large open reservoir through a pipe that goes from horizontal to elevated. The reservoir surface is 12.0 m above the pipe centreline at section 1, where the pipe diameter is 0.160 m. The pipe then climbs 4.50 m and contracts to 0.0800 m diameter at section 2, discharging there to atmospheric pressure (101.325 kPa). Treat the flow as frictionless for (a) and (b). For (c), use a Darcy friction factor of 0.024 over a total equivalent length of 35.0 m, based on an average diameter of 0.120 m.\n(a) Apply Bernoulli's equation between the reservoir surface and section 2 to find the ideal discharge velocity v2.\n(b) Calculate the volumetric flow rate Q corresponding to v2, in m³/s and L/s.\n(c) Using v2 as a first estimate, compute the head loss h_f = f (L/D_avg) (v²/(2g)), then find the corrected discharge velocity.\n(d) If the actual flow rate is 0.0450 m³/s, what is the gauge pressure at section 1? Neglect losses between the reservoir and section 1.",
+  "want": [
+   "12.13 m/s",
+   "60.97 L/s",
+   "52.5 m",
+   "4.289 m/s",
+   "115.2 kPa"
+  ]
+ },
+ {
+  "id": "o2",
+  "set": 2,
+  "q": "hey can you do this bernoulli one. big open tank, water surface is 12.0 m above the centerline of the pipe at point 1. pipe at point 1 has diameter 16.0 cm, then it goes up 4.50 m and narrows to 8.00 cm at point 2 where it dumps out to atmosphere (101.325 kPa). steady flow, horizontal-to-elevated pipe, water density 1000 kg/m^3, g = 9.81 m/s^2.\nassume no friction for parts 1 and 2. for part 3 use darcy f = 0.024, total equivalent length L = 35.0 m and D_avg = 12.0 cm.\n1) ideal exit velocity v2 (bernoulli from tank surface to point 2)\n2) flow rate Q for that v2 in m^3/s and L/s\n3) head loss h_f = f*(L/D_avg)*(v^2/(2*g)) using v2 as first guess, then the corrected exit velocity\n4) if actual Q is 0.0450 m^3/s whats the gauge pressure at point 1 (ignore losses from tank to point 1)",
+  "want": [
+   "12.13 m/s",
+   "60.97 L/s",
+   "52.5 m",
+   "4.289 m/s",
+   "115.2 kPa"
+  ]
+ },
+ {
+  "id": "o2",
+  "set": 2,
+  "q": "System description\n- Fluid: water, density 1000 kg/m^3; g = 9.81 m/s^2; steady flow\n- Source: large open reservoir, free surface 12.0 m above pipe centerline at section 1\n- Section 1: D1 = 0.160 m\n- Section 2: D2 = 0.0800 m, located 4.50 m higher than section 1; discharge to atmosphere, 101.325 kPa\n- Pipe layout: horizontal-to-elevated\n- Parts 1-2: frictionless\n- Part 3: Darcy f = 0.024, total equivalent length L = 35.0 m, D_avg = 0.120 m\n\nProblems\n1. Ideal discharge velocity v_2 from Bernoulli (reservoir surface to section 2).\n2. Volumetric flow rate Q at v_2, expressed in m^3/s and in L/s.\n3. Head loss h_f = f * (L / D_avg) * (v^2 / (2 * g)), first estimate with v = v_2; then the corrected discharge velocity.\n4. Gauge pressure at section 1 when the actual flow rate is 0.0450 m^3/s, neglecting losses between the reservoir and section 1.",
+  "want": [
+   "12.13 m/s",
+   "60.97 L/s",
+   "52.5 m",
+   "4.289 m/s",
+   "115.2 kPa"
+  ]
+ },
+ {
+  "id": "o2",
+  "set": 2,
+  "q": "A large reservoir, open to the air, feeds a horizontal-to-elevated pipeline carrying water in steady flow (take the density as 1000 kg m^-3 and g as 9.81 m s^-2). At station 1 the bore is 0.160 m and the pipe axis lies 12.0 m below the reservoir surface. Station 2 is 4.50 m above station 1; there the bore has reduced to 0.0800 m and the water leaves at atmospheric pressure, 101.325 kPa. First, ignoring friction, use Bernoulli's equation from the free surface to station 2 to obtain the ideal exit velocity v2, and hence the volume flow rate Q in both m^3/s and L/s. Second, with a Darcy friction factor of 0.024, a total equivalent length of 35.0 m and a mean diameter of 0.120 m, evaluate the head loss h_f = f (L/D_avg)(v^2/2g) with v2 as the first estimate and then determine the corrected discharge velocity. Third, for an actual flow rate of 0.0450 m^3/s, find the gauge pressure at station 1, neglecting any losses between the reservoir and that station.",
+  "want": [
+   "12.13 m/s",
+   "60.97 L/s",
+   "52.5 m",
+   "4.289 m/s",
+   "115.2 kPa"
+  ]
+ },
+ {
+  "id": "o3",
+  "set": 2,
+  "q": "An excess of hydrochloric acid (250.0 mL, 1.50 M) is added to 5.00 g of an iron-aluminium mixture. When the reaction has finished, 4.62 L of hydrogen gas has been collected over water at 25.0 °C, with the total atmospheric pressure at 755.0 mmHg. The vapour pressure of water at 25.0 °C is 23.8 mmHg and R = 0.082057 L·atm/(mol·K). (Fe = 55.845 g/mol, Al = 26.982 g/mol)\n(a) Calculate the moles of dry H2 collected.\n(b) Find the mass and mass percentage of both Fe and Al in the original 5.00 g sample.\n(c) How many moles of HCl are left unreacted in solution, and what volume in mL of 0.800 M NaOH is needed to neutralise this excess acid?\n(d) The H2 produced is dried and passed over excess hot CuO (CuO + H2 -> Cu + H2O). If the yield is 88.5%, what mass of copper is obtained? (Cu = 63.546 g/mol)",
+  "want": [
+   "0.18168 mol",
+   "2.4452 g",
+   "2.5548 g",
+   "0.011636 mol",
+   "14.545 mL",
+   "10.217 g"
+  ]
+ },
+ {
+  "id": "o3",
+  "set": 2,
+  "q": "can someone walk me thru this? 5.00 g of a Fe/Al mix goes into 250.0 ml of 1.50 mol/L HCl (acid is in excess). after it's done reacting we collected 4.62 L of H2 over water, temp 25.0 C, total atmospheric pressure 755.0 mm Hg. water vapor pressure at 25.0 C = 23.8 mm Hg, R = 0.082057 L atm/mol K. molar masses Fe 55.845, Al 26.982 g/mol\n1. moles of dry H2 collected?\n2. mass and mass % of Fe and of Al in the original 5.00 g?\n3. moles of HCl left over + how many mL of 0.800 M NaOH to neutralise it?\n4. the H2 is then dried and run over excess heated CuO to make copper metal (CuO + H2 -> Cu + H2O), 88.5% yield. what mass of Cu (63.546 g/mol) do you get?",
+  "want": [
+   "0.18168 mol",
+   "2.4452 g",
+   "2.5548 g",
+   "0.011636 mol",
+   "14.545 mL",
+   "10.217 g"
+  ]
+ },
+ {
+  "id": "o3",
+  "set": 2,
+  "q": "Experimental data\nSample: Fe + Al mixture, 5.00 g\nAcid: HCl(aq), 1.50 M, 250.0 mL (in excess)\nGas collected over water after complete reaction: H2, total volume 4.62 L\nTemperature: 25.0 °C\nTotal atmospheric pressure: 755.0 mmHg\nVapor pressure of water (25.0 °C): 23.8 mmHg\nR = 0.082057 L*atm/(mol*K)\nMolar masses: Fe 55.845 g/mol; Al 26.982 g/mol; Cu 63.546 g/mol\n\nQuestions\n1. Determine the number of moles of dry H2(g) collected.\n2. Determine the composition of the alloy: mass and mass percent of Fe and of Al.\n3. Determine the moles of unreacted HCl and the volume (mL) of 0.800 M NaOH required to neutralize it.\n4. The H2(g) generated is dried, then passed over excess heated CuO(s): CuO + H2 -> Cu + H2O. With an 88.5% yield, determine the mass of Cu(s) produced.",
+  "want": [
+   "0.18168 mol",
+   "2.4452 g",
+   "2.5548 g",
+   "0.011636 mol",
+   "14.545 mL",
+   "10.217 g"
+  ]
+ },
+ {
+  "id": "o3",
+  "set": 2,
+  "q": "A student reacts a mixture of aluminium and iron, total mass 5.00 g, with 250.0 cm^3 of 1.50 mol dm^-3 hydrochloric acid, the acid being in excess. The hydrogen evolved on completion of the reaction is collected over water and occupies 4.62 dm^3 at 25.0 °C under a total atmospheric pressure of 755.0 mmHg. At this temperature water has a vapour pressure of 23.8 mmHg. Use R = 0.082057 L atm K^-1 mol^-1, Ar values expressed as molar masses Fe = 55.845 g/mol and Al = 26.982 g/mol. How many moles of dry hydrogen were collected? What were the masses and percentages by mass of iron and aluminium in the 5.00 g mixture? Find the amount of HCl remaining unreacted and the volume in mL of 0.800 mol dm^-3 NaOH that would neutralise it. Finally, the hydrogen is dried and passed over an excess of heated copper(II) oxide, giving metallic copper (CuO + H2 -> Cu + H2O) in 88.5% yield; calculate the mass of copper formed, taking M(Cu) = 63.546 g/mol.",
+  "want": [
+   "0.18168 mol",
+   "2.4452 g",
+   "2.5548 g",
+   "0.011636 mol",
+   "14.545 mL",
+   "10.217 g"
+  ]
+ },
+ {
+  "id": "o4",
+  "set": 2,
+  "q": "An electrochemical cell with inert electrodes holds 1.00 L of aqueous CuSO4, initially 0.500 M, buffered at pH 2.00 and kept at 298.15 K. A steady current of 5.00 A flows through it for 2.00 hours.\nUse F = 96485 C/mol and M(Cu) = 63.546 g/mol.\nStandard reduction potentials: Cu^2+(aq) + 2e^- <=> Cu(s), E° = +0.340 V; O2(g) + 4H^+(aq) + 4e^- <=> 2H2O(l), E° = +1.229 V.\nThe cathode current efficiency for depositing copper is 92.0% (volume changes ignored). The O2 partial pressure at the anode is 0.21 bar and overpotentials are neglected.\n(a) With [Cu^2+] = 0.3284 M after electrolysis, use the Nernst equation to find E_cathode and E_anode, and then E_cell = E_cathode - E_anode.\n(b) What total charge in coulombs is needed to remove all of the initial Cu^2+ completely at 92.0% efficiency?\n(c) After the Cu^2+ has been used up in the acidic solution, which cathode reaction becomes dominant next, thermodynamically/kinetically?",
+  "want": [
+   "-0.775 V",
+   "104875 C",
+   "hydrogen evolution"
+  ]
+ },
+ {
+  "id": "o4",
+  "set": 2,
+  "q": "electrochem question, can u help? 1.00 L of 0.500 M copper(II) sulfate, pH buffered at 2.00, T = 298.15 K, inert electrodes, 5.00 A constant current run for 2.00 h. F=96485 C/mol, Cu molar mass 63.546 g/mol. E° (reduction): Cu2+ + 2e- <=> Cu is +0.340 V, and O2 + 4H+ + 4e- <=> 2H2O is +1.229 V. current efficiency at the cathode for plating Cu is 92.0% (ignore volume change). O2 pressure at anode 0.21 bar, ignore overpotentials.\n1. after electrolysis [Cu2+] = 0.3284 M, so using that work out E_cathode and E_anode with Nernst, then E_cell = E_cathode - E_anode\n2. total charge in C needed to use up ALL the starting Cu2+ at 92.0% efficiency\n3. once the Cu2+ runs out (acidic soln) what cathode reaction takes over next thermodynamically/kinetically?",
+  "want": [
+   "-0.775 V",
+   "104875 C",
+   "hydrogen evolution"
+  ]
+ },
+ {
+  "id": "o4",
+  "set": 2,
+  "q": "Cell conditions:\n• Solution volume: 1.00 L\n• Initial [CuSO4]: 0.500 mol/L\n• pH: 2.00 (buffered)\n• Temperature: 298.15 K\n• Electrodes: inert\n• Current: 5.00 A (constant)\n• Duration: 2.00 hours\n• F = 96485 C mol^-1\n• M(Cu) = 63.546 g mol^-1\n• E°(Cu^2+/Cu) = +0.340 V [Cu^2+(aq) + 2e^- <=> Cu(s)]\n• E°(O2/H2O) = +1.229 V [O2(g) + 4H^+(aq) + 4e^- <=> 2H2O(l)]\n• Cu deposition current efficiency at cathode: 92.0% (volume changes ignored)\n• p(O2) at anode: 0.21 bar\n• Overpotentials: neglected\n\nTo do:\ni. Taking the post-electrolysis [Cu^2+] as 0.3284 M, apply the Nernst equation to obtain E_cathode and E_anode, then E_cell = E_cathode - E_anode.\nii. Calculate the total charge (C) required to exhaust all of the initial Cu^2+ at 92.0% efficiency.\niii. State which cathode reaction becomes thermodynamically/kinetically dominant once Cu^2+ is exhausted in the acidic solution.",
+  "want": [
+   "-0.775 V",
+   "104875 C",
+   "hydrogen evolution"
+  ]
+ },
+ {
+  "id": "o4",
+  "set": 2,
+  "q": "Copper is electrodeposited from one litre (1.00 L) of CuSO4 solution whose starting concentration is 0.500 mol dm^-3; the solution is buffered at pH = 2.00 and held at 298.15 K, and both electrodes are inert. For 2.00 hours a constant 5.00 A current is passed. Only 92.0% of the cathode current goes into depositing Cu (volume changes may be ignored), oxygen at the anode has a partial pressure of 0.21 bar, and overpotentials are to be neglected. Data: F = 96485 C/mol; molar mass of Cu = 63.546 g/mol; E° = +0.340 V for Cu^2+(aq) + 2e^- <=> Cu(s) and E° = +1.229 V for O2(g) + 4H^+(aq) + 4e^- <=> 2H2O(l). The concentration of Cu^2+ after electrolysis is 0.3284 M: use it in the Nernst equation to calculate the cathode and anode potentials and then E_cell = E_cathode - E_anode. Also calculate the total charge in coulombs that would be needed to exhaust all of the original Cu^2+ at 92.0% efficiency, and say which reaction at the cathode becomes thermodynamically/kinetically dominant next once the Cu^2+ in this acidic solution is used up.",
+  "want": [
+   "-0.775 V",
+   "104875 C",
+   "hydrogen evolution"
+  ]
+ }
+]

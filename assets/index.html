@@ -65,8 +65,8 @@ sup{font-size:.62em;line-height:0;vertical-align:.62em;font-weight:inherit}
 .k.eq{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-size:21px;font-weight:700}
 .k.sm{font-size:13px}
 
-.keys{flex:0 0 auto;height:calc(var(--h,100vh)*.4);min-height:246px;margin-top:6px;
-  display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(6,1fr);grid-gap:5px;gap:5px}
+.keys{flex:0 0 auto;height:calc(var(--h,100vh)*.44);min-height:282px;margin-top:6px;
+  display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(7,1fr);grid-gap:5px;gap:5px}
 .keys .k{height:auto;font-size:20px;font-weight:500}
 .keys .k.fn{font-size:17px}.keys .k.eq{font-size:26px}.keys .k.op{font-size:24px}
 
@@ -96,6 +96,7 @@ sup{font-size:.62em;line-height:0;vertical-align:.62em;font-weight:inherit}
 .sact{display:flex;gap:5px;margin:5px 0}.sact .k{flex:1 1 0;height:36px;font-size:14px}
 .gov{position:fixed;left:0;right:0;top:0;bottom:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 16px;overflow:auto;font-size:13px;color:var(--ink)}.gov img{max-width:100%;border:1px solid var(--line);border-radius:8px}.gov .k{width:100%;max-width:240px}
 .gcv{display:block;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--panel);margin-top:6px}.gbar{display:flex;gap:5px;margin:5px 0}.gbar .k{flex:1;height:34px;font-size:14px;padding:0}.gleg{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;margin-top:4px;font-family:"Roboto Mono",Menlo,Consolas,monospace;word-break:break-all}
+.ofrow{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0;font-size:11.5px;color:var(--dim)}.ofrow .chip{margin-left:0}.oflong{max-height:34vh;overflow:auto;word-break:break-all;border:1px solid var(--line);border-radius:8px;padding:4px 6px}
 .sl{font-size:13px;line-height:1.4;padding:3px 2px;word-break:break-word}.sl.head{font-weight:700;margin-top:7px;border-top:1px solid var(--line);padding-top:7px}
 .sl.step{color:var(--dim);font-family:"Roboto Mono",Menlo,Consolas,monospace;font-size:12.5px}.sl.ans{color:var(--accent);font-weight:700;font-size:15px;font-family:"Roboto Mono",Menlo,Consolas,monospace}
 .sl.err{color:var(--err)}.sl.note{font-style:italic;color:var(--dim)}.sl.note{white-space:pre-wrap}#libQ,#libC{width:100%;height:34px;margin-bottom:5px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:14px;padding:0 8px}.sl.ans{white-space:pre-wrap;word-break:break-all}.sl.table{overflow-x:auto;margin:6px 0}.sl.table table{border-collapse:collapse;min-width:100%;font-family:"Roboto Mono",Menlo,Consolas,monospace;font-size:13px}.sl.table th,.sl.table td{border:1px solid var(--line);padding:4px 7px;text-align:right;white-space:nowrap}.sl.table th{background:var(--panel)}#tblForm{margin:5px 0;padding:6px;border:1px solid var(--line);border-radius:9px}#tblForm label{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:13px}#tblForm span{flex:0 0 58px}#tblForm input{flex:1 1 0;min-width:0;height:32px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font-size:14px;padding:0 7px}#tblForm button{width:100%;height:36px}
@@ -3802,7 +3803,12 @@ function solveText0(text, seed, opts){
       if(!Ls.length || !Rs.length) throw new Error("Both sides of the equation need a value");
       var allN = namesIn(toks), unk = allN.filter(function(n){ return !ctx.vars.hasOwnProperty(n) && !VARPRE.hasOwnProperty(n); });
       if(op !== "="){
-        if(unk.length !== 1) throw new Error("An inequality needs exactly one unknown (found " + unk.length + ")");
+        if(unk.length === 0){
+          var cl = evalToks(Ls, ctx, null), cr = evalToks(Rs, ctx, null), ok = cmpHolds(cl, cr, op);
+          push("head", st); push("step", "Left side = " + sh(cl) + ", right side = " + sh(cr));
+          push("ans", ok === null ? "Cannot decide: the two sides agree to more digits than this calculation can trust." : (ok ? "True: " : "False: ") + sh(cl) + " " + op + " " + sh(cr) + (ok ? "" : " does not hold")); continue;
+        }
+        if(unk.length !== 1) throw new Error("An inequality needs one unknown at most (found " + unk.length + ")");
         solveInequality(Ls, Rs, op, unk[0], st); continue;
       }
       if(unk.length === 0){
@@ -10221,7 +10227,12 @@ function ecAfter(o){
   function uniq(re){ var a = [], x; while((x = re.exec(t))){ var v = parseFloat(x[1]); if(!a.some(function(q){ return q[0] === v && q[1] === x[2]; })) a.push([v, x[2]]); } return a; }
   /* a final concentration stated in the question ("post-electrolysis [Cu2+] = 0.3284 M") */
   var fm = new RegExp("(?:post[- ]?electrolysis|final|remaining|after\\s+(?:the\\s+)?electrolysis)[^=\\n]{0,40}?=\\s*(\\d*\\.?\\d+)\\s*(?:M(?![\\w])|mol\\s*\\/\\s*(?:L|dm\\^?3))", "i").exec(t)
-    || new RegExp("\\[[^\\]]{1,8}\\]\\s*=\\s*(\\d*\\.?\\d+)\\s*M(?![\\w])[^.?;\\n]{0,20}(?:after|at the end)", "i").exec(t);
+    || new RegExp("\\[[^\\]]{1,8}\\]\\s*=\\s*(\\d*\\.?\\d+)\\s*M(?![\\w])[^.?;\\n]{0,20}(?:after|at the end)", "i").exec(t)
+    || /\[[^\]]{1,8}\]\s*(?:after\s+(?:the\s+)?electrolysis|at the end)\s*(?:is|of|=|:)?\s*(\d*\.?\d+)\s*M(?![\w])/i.exec(t)
+    || /after\s+(?:the\s+)?electrolysis[\s,]*\[[^\]]{1,8}\]\s*(?:is|=)\s*(\d*\.?\d+)\s*M(?![\w])/i.exec(t)
+    || /(?:post[- ]?electrolysis|after\s+(?:the\s+)?electrolysis)(?:\s*,)?\s*(?:\[[^\]]{1,8}\]\s*)?(?:as|is|of|=|:)\s*(\d*\.?\d+)\s*M(?![\w])/i.exec(t)
+    || /concentration\s+of\s+\S{1,8}\s+(?:left\s+)?after\s+(?:the\s+)?electrolysis\s+(?:is|=)\s*(\d*\.?\d+)\s*M(?![\w])/i.exec(t)
+    || /(?:post[- ]?electrolysis|final|remaining)\s+(?:value|concentration)\s*(?:of|is|=|:)?\s*(\d*\.?\d+)\s*M(?![\w])/i.exec(t);
   var given = fm ? parseFloat(fm[1]) : null; if(fm) t = t.slice(0, fm.index) + " " + t.slice(fm.index + fm[0].length);
   var C = uniq(/(\d*\.?\d+)\s*(M(?![\w])|mol\s*\/\s*(?:L|l|dm\^?3)|mol\s*(?:L|dm)\s*\^?-\s*[13]|[Mm]olar(?!\s+(?:mass|volume)))/g);
   var V = uniq(/(\d*\.?\d+)\s*(mL|ml|cm\^?3|L(?![\w])|[Ll]itres?|[Ll]iters?|dm\^?3)(?![\w\/])/g);
@@ -10248,12 +10259,20 @@ function ecAfter(o){
   while((m = re.exec(t))){ var before = t.slice(Math.max(0, m.index - 70), m.index), val = parseFloat(m[1].replace(/\s/g, ""));
     var iW = Math.max(before.lastIndexOf("H2O"), before.lastIndexOf("O2")), iM = Math.max(before.lastIndexOf(el + "(s)"), before.lastIndexOf(el + "^"), before.lastIndexOf(el + "2+"), before.lastIndexOf(el + "+"));
     if(iW > iM) ea = val; else if(iM >= 0) ec = val; }
+  /* each potential belongs to the couple named beside it */
+  var byC = null, byA = null;
+  t.split(/[;\n]|\.\s|\band\b/).forEach(function(seg){
+    var v = seg.match(/[+\-]?\s*\d+\.\d+\s*V(?![A-Za-z])/g); if(!v || v.length !== 1) return;
+    var val = parseFloat(v[0].replace(/\s/g, "")), isW = /O2|H2O|oxygen/i.test(seg), isM = new RegExp(el + "\\s*(?:\\^|2\\+|\\(s\\)|\\+|/)|\\b" + metal + "\\b", "i").test(seg);
+    if(isW && !isM) byA = val; else if(isM && !isW) byC = val;
+  });
+  if(byC !== null) ec = byC; if(byA !== null) ea = byA;
   var standardOnly = /standard\s+(?:cell\s+)?(?:potential|e\.?m\.?f|voltage)/.test(low) && !/nernst/.test(low);
   var src = [];
   if(ec === null){ ec = EC_M[el][3]; src.push("E°(" + ion + "/" + el + ") = " + ec + " V"); }
   if(ea === null){ ea = 1.23; src.push("E°(O₂/H₂O) = 1.23 V"); }
   if(standardOnly){ out.lines.push({k:"ans", t:"Standard cell potential E° = E°cathode − E°anode = " + ec + " − " + ea + " = " + ecF(ec - ea) + " V"}); out.pot = true; return out; }
-  var pm = /\bph\s*(?:=|of|is|at)?\s*(\d+(?:\.\d+)?)/.exec(low), pH = pm ? parseFloat(pm[1]) : null, buf = /buffer|ph\s+(?:is\s+)?(?:held|kept|maintained)/.test(low);
+  var pm = /\bph\s*(?:(?:is\s+)?(?:buffered|held|kept|maintained)\s+(?:to|at)|=|:|of|is|at)?\s*(\d+(?:\.\d+)?)/.exec(low), pH = pm ? parseFloat(pm[1]) : null, buf = /buffer|ph\s+(?:is\s+)?(?:held|kept|maintained)/.test(low);
   if(/h2so4|sul(?:ph|f)uric|nitric/.test(low) || pH === null && /acidified|buffer/.test(low)) return no("the solution starts with acid whose pH is not given");
   if(/(?:initial|start)[^.?;]{0,30}(?:potential|voltage|e\.?m\.?f)/.test(low)) return no("the starting potential needs the starting pH, which is not given");
   var T = 298.15, tNote = "T = 298.15 K (assumed, none given)";
@@ -10261,7 +10280,10 @@ function ecAfter(o){
   else if((m = /(\d+(?:\.\d+)?)\s*(?:°\s*C|deg(?:rees?)?\s*C(?:elsius)?)\b/.exec(t))){ T = parseFloat(m[1]) + 273.15; tNote = "T = " + ecF(T) + " K"; }
   var Rg = (m = /\bR\s*=\s*(8\.\d+)/.exec(t)) ? parseFloat(m[1]) : 8.314;
   var pO = 1, pNote = "O₂ at 1 atm (assumed)";
-  if((m = /p\s*\(?\s*O2\s*\)?\s*=\s*(\d*\.?\d+)\s*(atm|bar|kPa)/i.exec(t) || /partial\s+pressure\s+of\s+(?:O2|oxygen)[^0-9]{0,40}(\d*\.?\d+)\s*(atm|bar|kPa)/i.exec(t))){ var u = m[2].toLowerCase(); pO = parseFloat(m[1]) / (u === "kpa" ? 100 : 1); pNote = "p(O₂) = " + m[1] + " " + m[2]; }
+  if((m = /\bp\s*\(?\s*O2\s*\)?(?:\s+(?:at|on)\s+(?:the\s+)?anode)?\s*[=:]\s*(\d*\.?\d+)\s*(atm|bar|kPa)/i.exec(t) || /partial\s+pressure\s+of\s+(?:O2|oxygen)[^0-9]{0,40}(\d*\.?\d+)\s*(atm|bar|kPa)/i.exec(t)
+    || /(?:O2|oxygen)\s+partial\s+pressure[^0-9]{0,30}(\d*\.?\d+)\s*(atm|bar|kPa)/i.exec(t)
+    || /(?:O2|oxygen)\b[^.;,\d]{0,25}(?:pressure|anode)[^.;\d]{0,30}(\d*\.?\d+)\s*(atm|bar|kPa)/i.exec(t)
+    || /(?:O2|oxygen)\s*\)?\s+at\s+the\s+anode\s+is\s+(?:at\s+)?(\d*\.?\d+)\s*(atm|bar|kPa)/i.exec(t))){ var u = m[2].toLowerCase(); pO = parseFloat(m[1]) / (u === "kpa" ? 100 : 1); pNote = "p(O₂) = " + m[1] + " " + m[2]; }
   var made = have ? o.z * o.moles / vol : o.z * (c0 - c1), h = pH === null ? made : (buf ? Math.pow(10, -pH) : Math.pow(10, -pH) + made), RTF = Rg * T / o.F;
   var Ec = ec + RTF / o.z * Math.log(c1), Ea = ea + RTF / 4 * Math.log(pO * Math.pow(h, 4));
   if(src.length) out.lines.push({k:"note", t:"Table values used because the question gave none: " + src.join(", ") + "."});
@@ -10282,11 +10304,15 @@ function ecFaraday(text){
   var t = ecNorm(text).replace(/(\d),(?=\d{3}\b)/g, "$1"), low = t.toLowerCase();
   if(!/electroly|deposit|liberat|plat|faraday|anode|cathode|coulomb|voltameter|gas produced|gas evolved/.test(low)) return null;
   var F = 96500, Fg = false, Vm = 22.4, Ar = null, ArSym = null, m, eff = 1, effTxt = null;
-  if((m = /(?:current\s+)?efficiency[^0-9%.;]{0,40}?(\d+(?:\.\d+)?)\s*%/i.exec(t) || /(\d+(?:\.\d+)?)\s*%\s*(?:current\s+)?efficien/i.exec(t))){ if(+m[1] > 0 && +m[1] <= 100){ eff = +m[1] / 100; effTxt = m[1]; t = t.replace(m[0], " "); } }
+  if((m = /(?:current\s+)?efficiency[^0-9%.;]{0,40}?(\d+(?:\.\d+)?)\s*%/i.exec(t) || /(\d+(?:\.\d+)?)\s*%\s*(?:cathod(?:e|ic)\s+)?(?:current[- ]\s*)?efficien/i.exec(t) || /(\d+(?:\.\d+)?)\s*%\s*of\s+(?:the\s+)?(?:cathod(?:e|ic)\s+)?(?:current|charge)\s+(?:deposits|goes|is used|plates|produces)/i.exec(t))){ if(+m[1] > 0 && +m[1] <= 100){ eff = +m[1] / 100; effTxt = m[1]; t = t.replace(m[0], " "); } }
   /* "Molar mass of Cu: 63.546 g/mol" is data, not a request to find it */
   t = t.replace(/(?:molar|relative\s+atomic|atomic)\s+(?:mass|weight)\s*(?:of\s+)?([A-Za-z]+)?\s*(?:\([A-Za-z]+\))?\s*(?:is|=|:)?\s*(\d+(?:\.\d+)?)\s*(?:g\s*(?:\/\s*mol|mol\^?-1)?)?/i, function(w, who, v){
     var k = who ? (EC_M[who] ? who : ecSym(who.toLowerCase())) : null; if(who && !k && !/^(?:is|the|metal)$/i.test(who)) return w; Ar = parseFloat(v); if(k) ArSym = k; return " "; });
   t = t.replace(/(?:\b1\s*)?(?:\bF\b|\bfaraday\b)\s*(?:constant\s*)?=\s*(\d{5}(?:\.\d+)?)\s*(?:C\b|c\b|coulombs?)?(?:\s*(?:\/\s*mol|mol-1))?/i, function(w, v){ F = parseFloat(v); Fg = true; return " "; });
+  if(!Fg) t = t.replace(/(?:faraday(?:'s)?\s*(?:constant)?\s*(?:,?\s*F\s*,?\s*)?(?:as|is|of|:)?\s*)(9[56]\d{3}(?:\.\d+)?)\s*(?:C(?:\s*\/\s*mol|\s*mol\s*\^?-1)?)?/i, function(w, v){ F = parseFloat(v); Fg = true; return " "; });
+  t = t.replace(/\b9[56]\d{3}(?:\.\d+)?\s*C\s*(?:\/\s*mol|mol\s*\^?-1)/g, function(w){ F = parseFloat(w); Fg = true; return " "; });
+  t = t.replace(/\bM\s*(?:_|\()\s*(H|Na|K|Ca|Mg|Al|Zn|Fe|Ni|Sn|Pb|Cu|Ag|Au|Cr)\s*\)?\s*=\s*(\d+(?:\.\d+)?)\s*(?:g\s*\/\s*mol)?/, function(w, s, v){ Ar = parseFloat(v); ArSym = s; return " "; });
+  t = t.replace(/\b(?:molar|atomic)\s+mass\s+of\s+(copper|silver|gold|nickel|zinc|chromium|lead|iron|tin|magnesium|calcium|aluminium|aluminum)\s+(?:as|is)\s+(\d+(?:\.\d+)?)\s*(?:g\s*\/\s*mol)?/i, function(w, who, v){ Ar = parseFloat(v); ArSym = ecSym(who.toLowerCase()); return " "; });
   t = t.replace(/(?:molar\s+volume[^=]{0,50}=\s*)?(2[24](?:\.\d+)?)\s*dm\^?3(?:\s*(?:\/\s*mol|mol-1))?\)?/i, function(w, v){ Vm = parseFloat(v); return " "; });
   t = t.replace(/\b(H|Na|K|Ca|Mg|Al|Zn|Fe|Ni|Sn|Pb|Cu|Ag|Au|Cr)\s*=\s*(\d+(?:\.\d+)?)/g, function(w, s, v){ Ar = parseFloat(v); ArSym = s; return " "; });
   var I = null, secs = 0, haveT = false, Q = null, mass = null, tparts = [];
@@ -10294,18 +10320,18 @@ function ecFaraday(text){
   if((m = /(\d*\.?\d+)\s*(mA|A\b|amps?\b|amperes?\b)/.exec(tt0))) I = parseFloat(m[1]) * (m[2] === "mA" ? 0.001 : 1);
   /* a lone "H" is hydrogen, not hours, so the one-letter units must be lower case */
   var tre = /(\d*\.?\d+)\s*([Hh]ours?|HOURS?|[Hh]rs?|HRS?|[Mm]inutes?|[Mm]ins?|MINS?|[Ss]econds?|[Ss]ecs?|h|s)(?![\w^+(])/g; while((m = tre.exec(tt0))){ if(/^s$/.test(m[2]) && /t\.?$/.test(tt0.slice(0, m.index))) continue; var u = m[2].toLowerCase().charAt(0); secs += parseFloat(m[1]) * (u === "h" ? 3600 : (u === "m" ? 60 : 1)); tparts.push(m[1] + " " + m[2]); haveT = true; }
-  if((m = /(\d*\.?\d+)\s*(?:C\b|coulombs?)/.exec(t))) Q = parseFloat(m[1]);
+  if((m = /(\d*\.?\d+)\s*(?:C\b|coulombs?)(?!\s*\/)/.exec(t))) Q = parseFloat(m[1]);
   if((m = /(\d*\.?\d+)\s*(mg|kg|g\b|grams?)(?!\s*\/)/.exec(t))) mass = parseFloat(m[1]) * (m[2] === "mg" ? 0.001 : (m[2] === "kg" ? 1000 : 1));
-  if(Q === null && I === null && mass === null && !(/electroly/.test(low) && /nernst|exhaust|deplet/.test(low))) return null;
+  if(Q === null && I === null && mass === null && !(/electroly/.test(low) && /nernst|exhaust|deplet|use[ds]?\s+up|get\s+rid\s+of|consume|run(?:s|ning)?\s+out/.test(low))) return null;
   /* which substance? */
   var low0 = low; var sym = ArSym, k; if(!sym){ var bm = /\b(gold|silver|copper|zinc|nickel|aluminium|aluminum|chromium|lead|iron|tin|magnesium|calcium|sodium|potassium)\b/.exec(low); if(bm) sym = ecSym(bm[1]); }
-  if(!sym && (bm = /\b(Cu|Ag|Au|Zn|Ni|Al|Cr|Pb|Fe|Mg)\s*[23]?\+/.exec(t))) sym = bm[1];
+  if(!sym && (bm = /\b(Cu|Ag|Au|Zn|Ni|Al|Cr|Pb|Fe|Mg)\s*\^?\s*[23]?\+/.exec(t))) sym = bm[1];
   var metalMass = /\bwhat\s+(?:is\s+the\s+)?mass\b|\bmass\s+of\s+[a-z]+\s+(?:metal\s+)?(?:that\s+is\s+|is\s+)?(?:deposited|liberated|produced|formed|plated)|(?:find|calculate|determine)\s+(?:the\s+)?mass\b|how much\s+(?!time|current|charge)[a-z]+\s+is\s+(?:deposited|liberated|produced)|\bmass\s+deposited\b/.test(low) && !/(?:find|calculate|determine|what is)[^.?;]{0,30}(?:relative atomic|atomic (?:mass|weight)|molar mass)/.test(low);
   var askE = /nernst|\be_?\s*(?:cathode|anode|cell)\b|(?:find|calculate|determine|what is)[^.?;]{0,40}(?:cell potential|cell voltage|e\.?m\.?f|decomposition voltage)/.test(low);
-  var askX = /exhaust|deplet|all[^.?;]{0,30}(?:cu|copper|ag|silver|ni|nickel|zn|zinc|metal)[^.?;]{0,20}(?:removed|deposited)/.test(low);
+  var askX = /exhaust|deplet|(?:use[ds]?\s+up|get\s+rid\s+of|consume[sd]?|run(?:s|ning)?\s+out)\b|all[^.?;]{0,30}(?:cu|copper|ag|silver|ni|nickel|zn|zinc|metal)[^.?;]{0,20}(?:removed|deposited)/.test(low);
   if(sym && (askE || askX)) metalMass = true; /* these are about the metal at the cathode, whether or not its mass is asked */
   /* "ignore volume changes" and "volume of solution" do not ask for a gas volume */
-  var lowG = low.replace(/(?:ignor|neglect)\w*[^.;()\n]{0,30}volume[^.;()\n]{0,20}|volume\s+(?:changes?|of\s+(?:the\s+)?(?:solution|electrolyte))/g, " ");
+  var lowG = low.replace(/(?:ignor|neglect)\w*[^.;()\n]{0,30}volume[^.;()\n]{0,20}|volume\s+(?:is\s+)?(?:unchanged|constant)|volume\s+(?:changes?|of\s+(?:the\s+)?(?:solution|electrolyte))/g, " ");
   var gas = null, wantGas = /(?:volume|moles?|amount)\s+of\s+(?:the\s+)?(?:oxygen|chlorine|hydrogen|gas|o2|cl2|h2)\b|volume[^.?;]{0,40}(?:gas|anode|cathode)|gas\s+(?:produced|evolved|liberated)|(?:oxygen|chlorine|hydrogen)\s+(?:gas\s+)?(?:produced|evolved|liberated)/.test(lowG);
   if(wantGas || (/\b(?:volume|gas)\b/.test(lowG) && !metalMass)){
     var acidOrWater = /h2so4|sul(?:ph|f)uric|acidified water|electrolysis of water|sodium hydroxide|naoh/.test(low);
@@ -10345,8 +10371,8 @@ function ecFaraday(text){
         if(af.n0 && z){
           L.push({k:"step", t:"Limiting case: all " + ecF(af.n0) + " mol of " + ecIon(sym) + " deposited, at " + ecF(eff * 100) + " % efficiency"});
           L.push({k:"ans", t:"Total charge needed = n × " + z + " × F / efficiency = " + ecF(af.n0) + " × " + z + " × " + F + " / " + eff + " = " + String(Math.round(af.n0 * z * F / eff)) + " C"});
-          if(/which|what[^.?;]{0,30}(?:process|reaction)|next|dominat/.test(low0)){
-            if(EC_M[sym][3] > 0){ var ph = /\bph\s*(?:=|of|is|at)?\s*(\d+(?:\.\d+)?)/.exec(low0);
+          if(/which|what[^.?;]{0,30}(?:process|reaction)|next|domina|takes?\s+over/.test(low0)){
+            if(EC_M[sym][3] > 0){ var ph = /\bph\s*(?:(?:is\s+)?(?:buffered|held|kept|maintained)\s+(?:to|at)|=|:|of|is|at)?\s*(\d+(?:\.\d+)?)/.exec(low0);
               L.push({k:"ans", t:"Next, hydrogen evolution takes over at the cathode: 2H⁺ + 2e⁻ → H₂ (in neutral solution: 2H₂O + 2e⁻ → H₂ + 2OH⁻)" + (ph && /buffer/.test(low0) ? ".  At pH " + ph[1] + " and p(H₂) = 1 bar, E = −0.0592 × " + ph[1] + " = " + ecF(-0.05916 * parseFloat(ph[1])) + " V" : "")}); }
             else miss.push("which cathode process follows");
           }
@@ -10919,7 +10945,7 @@ function scSchool(text){
     if(/volume/.test(t) && mol !== null) return out("Molar volume at s.t.p.", ["1 mole of gas occupies 22.4 dm^3 at s.t.p."], "Volume = " + ssF(mol*22.4) + " dm^3");
     if(/volume/.test(t) && gm !== null && CF) return out("Molar volume at s.t.p.", ["n = " + gm + " / " + ssF(CF.M) + " = " + ssF(gm/CF.M) + " mol"], "Volume = " + ssF(gm/CF.M*22.4) + " dm^3");
     if(/moles|how many/.test(t) && vol !== null) return out("Molar volume at s.t.p.", ["n = V / 22.4"], "Moles = " + ssF(vol/22.4) + " mol"); }
-  if(/neutrali[sz]|titrat/.test(t)){ var vv3 = [], cc3 = [], x3, re3 = /(\d+(?:\.\d+)?) ?cm\^?3/g, re4 = /(\d+(?:\.\d+)?) ?(?:m\b|mol ?\/ ?dm\^?3|mol ?dm\^?-3|moldm-3|molar)/g; while((x3 = re3.exec(t))) vv3.push([+x3[1], x3.index]); while((x3 = re4.exec(t))) cc3.push([+x3[1], x3.index]);
+  if(/neutrali[sz]|titrat/.test(t)){ var vv3 = [], cc3 = [], x3, re3 = /(\d+(?:\.\d+)?) ?(?:cm\^?3|cm³|ml\b)/g, re4 = /(\d+(?:\.\d+)?) ?(?:m\b|mol ?\/ ?dm\^?3|mol ?dm\^?-3|moldm-3|molar)/g; while((x3 = re3.exec(t))) vv3.push([+x3[1], x3.index]); while((x3 = re4.exec(t))) cc3.push([+x3[1], x3.index]);
     var acid = /\b(h2so4|sulphuric|sulfuric)\b/.exec(t) ? 2 : /\b(hcl|hno3|hydrochloric|nitric|ethanoic)\b/.exec(t) ? 1 : 0, base = /\b(naoh|koh|sodium hydroxide|potassium hydroxide)\b/.exec(t) ? 1 : /ca\(oh\)2|calcium hydroxide|\bna2co3\b|sodium carbonate/.exec(t) ? 2 : 0;
     var ai = t.search(/h2so4|sulphuric|sulfuric|\bhcl\b|hno3|hydrochloric|nitric|ethanoic|\bacid\b/), bi = t.search(/naoh|\bkoh\b|hydroxide|na2co3|carbonate|\bbase\b|alkali/);
     if(vv3.length === 2 && cc3.length === 1 && acid && base && ai >= 0 && bi >= 0){
@@ -10991,7 +11017,14 @@ function ntCallForm(text){
 function solvePipeline(text){
   var clean = scClean(text), r = scRoute(clean);
   if(r && r.lines) r.lines = scCoverage(clean, r.lines);
+  if(r && r.lines && scJunk(clean, r.lines)) return scUnsupportedWords("I could not tell which quantities the question gives and asks for.");
   return r;
+}
+/* a described situation full of measured values is never a request to analyse a graph or an equation made from its scraps */
+function scJunk(text, lines){
+  if(!scIsProse(text) || /stationary|graph|plot|sketch|curve|f\s*\(\s*x\s*\)|\by\s*=|equation|function|turning point|roots?\b/i.test(text)) return false;
+  if((String(text).match(/\d\s*(?:m\/s(?:\^2)?|km\/h|m\^3\/s|kg\/m\^3|kPa|atm|mmHg|mol|kg|mm|mL|cm|°C|K|M|m|s|g|L|V|A)(?![A-Za-z0-9])/g) || []).length < 3) return false;
+  return lines.some(function(l){ return (l.k === "head" || l.k === "ans") && /^(?:Stationary point|stationary point|f\(x\)|Graph of|Roots of)|^No real solution/.test(String(l.t)); });
 }
 function scRoute(text){
   var rawText = String(text);
@@ -12559,10 +12592,40 @@ function s5Balance(lhs, rhs){ /* integer nullspace by rational elimination */
 }
 function s5Inv(a, m){ var t = 0, nt = 1, r = m, nr = a % m, q, tmp; while(nr !== 0){ q = Math.floor(r / nr); tmp = t - q * nt; t = nt; nt = tmp; tmp = r - q * nr; r = nr; nr = tmp; } if(r > 1) return null; return t < 0 ? t + m : t; }
 /* ===== shared question reader: every solver gets the same cleaned text, whatever way it was typed or pasted ===== */
+/* ===== one reader for the many ways of writing the same thing =====
+   Worded questions are rewritten into a single notation before any solver sees them. Only spellings of units, symbols and
+   chemical names change; no number or meaning does. */
+function scPlain(t){
+  t = t.replace(/[−–]/g, "-").replace(/⁻¹/g, "^-1").replace(/⁻²/g, "^-2").replace(/⁻³/g, "^-3").replace(/·/g, "*");
+  t = t.replace(/\bkm\s*(?:per\s+hour|h\s*\^?-1|\/\s*hr)(?![A-Za-z])/g, "km/h").replace(/\bm\s*s\s*\^?-2/g, "m/s^2").replace(/\bm\s*s\s*\^?-1/g, "m/s").replace(/(\d)\s*m\/s²/g, "$1 m/s^2");
+  /* unit words */
+  var N = "(\\d)\\s*-?\\s*";
+  [["cubic met(?:re|er)s? per second", "m^3/s"], ["cubic (?:deci)met(?:re|er)s?", "L"], ["kilograms? per cubic met(?:re|er)", "kg/m^3"], ["millilit(?:re|er)s?", "mL"], ["lit(?:re|er)s? per second", "L/s"], ["lit(?:re|er)s?", "L"],
+   ["kilograms?", "kg"], ["milligrams?", "mg"], ["grams?", "g"], ["kilomet(?:re|er)s?", "km"], ["centimet(?:re|er)s?", "cm"], ["millimet(?:re|er)s?", "mm"], ["moles?", "mol"], ["kelvins?", "K"], ["hours?", "hours"],
+   ["kilopascals?", "kPa"], ["atmospheres?", "atm"], ["coulombs?", "C"], ["volts?", "V"], ["per\\s?cent", "%"], ["degrees? (?:celsius|centigrade)", "°C"], ["celsius", "°C"], ["degrees?(?!\\s*(?:[A-Z°]|of))", "°"]].forEach(function(u){
+    t = t.replace(new RegExp(N + u[0] + "(?![A-Za-z])", "gi"), function(m, d){ return d + " " + u[1]; });
+  });
+  t = t.replace(/(\d) °/g, "$1°").replace(/(\d)\s*(?:torr)\b/gi, "$1 mmHg").replace(/(\d)\s*mm\s+Hg\b/g, "$1 mmHg").replace(/°\s*C\b/g, "°C");
+  t = t.replace(/(\d)\s*ml\b/g, "$1 mL").replace(/\bmol\s*\/\s*l\b/g, "mol/L").replace(/\bg\s*\/\s*ml\b/g, "g/mL");
+  /* compound units written with negative powers */
+  t = t.replace(/\bL\s*\^\s*2[\s*.]*(bar|atm)[\s*.]*mol\s*\^\s*-2/g, "L^2*$1/mol^2")
+    .replace(/\bL[\s*.]*(bar|atm)[\s*.]*(?:K\s*\^\s*-1[\s*.]*mol\s*\^\s*-1|mol\s*\^\s*-1[\s*.]*K\s*\^\s*-1)/g, "L*$1/(mol*K)")
+    .replace(/\bkg[\s*.]*m\s*\^\s*-3/g, "kg/m^3").replace(/\bm\s*\^\s*3[\s*.]*s\s*\^\s*-1/g, "m^3/s").replace(/\bm[\s*.]*s\s*\^\s*-2/g, "m/s^2").replace(/\bm[\s*.]*s\s*\^\s*-1/g, "m/s")
+    .replace(/\bg[\s*.]*mol\s*\^\s*-1/g, "g/mol").replace(/\bL[\s*.]*mol\s*\^\s*-1/g, "L/mol").replace(/\bmol[\s*.]*(?:dm\s*\^\s*-3|L\s*\^\s*-1)/g, "M")
+    .replace(/(\d)\s*mol\s*\/\s*(?:L(?![A-Za-z])|dm\^?3|dm³)/g, "$1 M").replace(/(\d)\s*molar\b(?!\s*mass)/gi, "$1 M");
+  /* chemical names */
+  [["sodium hydroxide", "NaOH"], ["potassium hydroxide", "KOH"], ["hydrochloric acid", "HCl"], ["sul(?:f|ph)uric acid", "H2SO4"], ["sul(?:f|ph)ur dioxide", "SO2"], ["carbon dioxide", "CO2"], ["zinc sul(?:f|ph)ide", "ZnS"], ["zinc oxide", "ZnO"], ["sodium sul(?:f|ph)ite", "Na2SO3"], ["copper(?:\\s*\\(II\\))? sul(?:f|ph)ate", "CuSO4"], ["copper(?:\\s*\\(II\\))? oxide", "CuO"]].forEach(function(p){
+    t = t.replace(new RegExp("\\b" + p[0] + "\\b", "gi"), p[1]);
+  });
+  return t;
+}
 function scClean(text){
   var t = String(text).replace(/\r\n?/g, "\n").replace(/[\u00a0\u2007\u2009\u202f\t]/g, " ").replace(/ {2,}/g, " ").replace(/ +\n/g, "\n").replace(/\n +/g, "\n");
   t = t.replace(/(\d) ?(?:kilomet(?:re|er)s? per hour)\b/gi, "$1 km/h").replace(/(\d) ?(?:met(?:re|er)s? per second squared)\b/gi, "$1 m/s^2").replace(/(\d) ?(?:met(?:re|er)s? per second)\b/gi, "$1 m/s")
     .replace(/(\d) ?(?:met(?:re|er)s?)\b/g, "$1 m").replace(/(\d) ?seconds\b/g, "$1 s").replace(/(\d) ?(?:amperes?)\b/g, "$1 A");
+  t = t.replace(/(\d) ?(?:kph|kmph|km\s*\/\s*hr)(?![A-Za-z])/gi, "$1 km/h").replace(/m\s*\/\s*s\s*\/\s*s(?![A-Za-z])/g, "m/s^2").replace(/(\d) ?secs?\b/g, "$1 s").replace(/(\d)\s*deg(?:rees?)?\s*C\b/g, "$1 °C");
+  if(/\btemp|water vapou?r|over water/i.test(t) && !/coulomb|electroly|\bcharge/i.test(t)) t = t.replace(/((?:\btemp(?:erature)?|\bat)\s*(?:is|=|:|of)?\s*\d+(?:\.\d+)?)\s*C\b/gi, "$1 °C");
+  if(t.length > 60 && (t.match(/[A-Za-z]{3,}/g) || []).length >= 8) t = scPlain(t);
   /* a paragraph pasted twice must not count as two sets of data */
   var seen = {}, lines = t.split("\n");
   return lines.filter(function(l){ var k = l.replace(/^\s*(?:\d{1,2}[.)]|\([a-h]\))\s*/, "").trim(); if((k.match(/[A-Za-z]{2,}/g) || []).length < 8) return true; if(seen[k]) return false; return seen[k] = true; }).join("\n");
@@ -12616,6 +12679,12 @@ function cmAcid(t){
   var tries = [[V + "\\s*(?:of\\s+)?(?:an?\\s+)?" + C + "\\s*(?:solution of\\s+|aqueous\\s+|dilute\\s+)?" + A, 1, 3], [C + "\\s*" + A + "\\s*(?:\\(aq\\)\\s*)?(?:solution\\s*)?\\(?\\s*" + V, 2, 1], [V + "\\s*(?:of\\s+)?" + A + "\\s*(?:\\(aq\\)\\s*)?(?:solution\\s*)?(?:of concentration\\s*|\\(\\s*)" + C, 1, 3]], i, m;
   for(i = 0; i < tries.length; i++){ m = new RegExp(tries[i][0], "i").exec(t); if(m){ var vi = tries[i][1], v = parseFloat(m[vi]), u = m[vi + 1], c = parseFloat(m[tries[i][2]]);
     return {V:v * (/^(?:m|cm)/i.test(u) ? 0.001 : 1), c:c, di:/H2SO4|sul(?:ph|f)uric/i.test(m[0]), rest:t.slice(0, m.index) + " ACID " + t.slice(m.index + m[0].length)}; } }
+  /* otherwise by role: the acid's concentration is the one that is not the alkali's, its volume the one written beside the acid */
+  var base = /(\d+(?:\.\d+)?)\s*(?:M\b|mol\s*\/\s*(?:L|dm\^?3|dm³))\s*(?:NaOH|KOH|sodium hydroxide|potassium hydroxide)/i.exec(t);
+  var cs = [], vs = [], x, cr = new RegExp(C, "g"), vr = new RegExp("(\\d+(?:\\.\\d+)?)\\s*(mL|ml|cm\\^?3|cm³)(?![A-Za-z])", "g");
+  while((x = cr.exec(t))) if(!(base && x.index >= base.index && x.index < base.index + base[0].length) && !cs.some(function(q){ return parseFloat(q[1]) === parseFloat(x[1]); })) cs.push(x);
+  while((x = vr.exec(t))){ var pre = t.slice(0, x.index).split(/[.?!]\s+|\n/).pop(); if(new RegExp(A + "|\\bacid\\b", "i").test(pre) && !/NaOH|KOH|hydroxide|H2\b|hydrogen|gas|collected|occup/i.test(pre) && !vs.some(function(q){ return parseFloat(q[1]) === parseFloat(x[1]); })) vs.push(x); }
+  if(cs.length === 1 && vs.length === 1 && /HCl|hydrochloric|H2SO4|sul(?:ph|f)uric/i.test(t)) return {V:parseFloat(vs[0][1]) / 1000, c:parseFloat(cs[0][1]), di:/H2SO4|sul(?:ph|f)uric acid/i.test(t), rest:t.slice(0, vs[0].index) + " ACID " + t.slice(vs[0].index + vs[0][0].length)};
   return {V:null, rest:t};
 }
 /* later parts of an alloy question: leftover acid, NaOH to neutralise it, and using the H2 on CuO */
@@ -12638,7 +12707,7 @@ function cmFollow(t, n, acid, L){
     }
   }
   if(/CuO|copper\s*\(?(?:II)?\)?\s*oxide/i.test(t) && /\bCu\b|copper/i.test(t)){
-    var y = /(\d+(?:\.\d+)?)\s*%\s*(?:percent(?:age)?\s+)?yield|yield\s*(?:of|is|=)\s*(\d+(?:\.\d+)?)\s*%/i.exec(t), M = /Cu(?:\(s\))?\s*\(?\s*(?:M|molar mass)\s*=\s*(\d+(?:\.\d+)?)/i.exec(t) || /\bCu\s*=\s*(\d+(?:\.\d+)?)\s*g/i.exec(t);
+    var y = /(\d+(?:\.\d+)?)\s*%\s*(?:percent(?:age)?\s+)?yield|yield\s*(?:of|is|=)\s*(\d+(?:\.\d+)?)\s*%/i.exec(t), M = /Cu(?:\(s\))?\s*\(?\s*(?:M|molar mass)\s*=\s*(\d+(?:\.\d+)?)/i.exec(t) || /\bCu\s*(?:=|:|\()\s*(\d+(?:\.\d+)?)\s*g/i.exec(t) || /copper\s*\(\s*M\s*=\s*(\d+(?:\.\d+)?)/i.exec(t);
     var yf = y ? parseFloat(y[1] || y[2]) / 100 : 1, Mc = M ? parseFloat(M[1]) : 63.546;
     S("CuO + H2 → Cu + H2O  (1 mol H2 gives 1 mol Cu): theoretical n(Cu) = " + cmF(n) + " mol = " + cmF(n * Mc) + " g");
     A("Mass of Cu obtained = " + cmF(n * yf * Mc) + " g" + (y ? "   (at " + cmF(yf * 100) + " % yield)" : "   (theoretical, no yield given)"));
@@ -12646,9 +12715,9 @@ function cmFollow(t, n, acid, L){
   String(t).split("\n").forEach(function(l){ var q = /^\s*\d{1,2}[.)]\s+(.+)$/.exec(l); if(q && !/H2\b|hydrogen|Fe\b|Al\b|alloy|mixture|composition|percent|mass|acid|HCl|NaOH|KOH|Cu\b|copper|neutrali|mole/i.test(q[1])) miss(q[1]); });
 }
 function cmMixture(t){
-  if(!/\b(?:mixture|alloy|sample)\b/i.test(t) || !/\bHCl\b|hydrochloric|H2SO4|sul(?:ph|f)uric|\bacid\b/i.test(t) || !/\bH2\b|hydrogen/i.test(t)) return null;
-  var found = [], k; for(k in CM_METAL){ var nm = CM_METAL[k][0]; if(new RegExp("\\b" + nm + (nm === "aluminium" ? "|\\baluminum" : "") + "\\b", "i").test(t) || new RegExp("(?:\\bof|\\band|,|contain(?:s|ing))\\s+" + k + "\\b(?![A-Z0-9a-z])").test(t)) found.push(k); }
-  if(found.length !== 2 || !/excess/i.test(t)) return null;
+  if(!/\b(?:mixture|mix|alloy|sample)\b/i.test(t) || !/\bHCl\b|hydrochloric|H2SO4|sul(?:ph|f)uric|\bacid\b/i.test(t) || !/\bH2\b|hydrogen/i.test(t)) return null;
+  var found = [], k; for(k in CM_METAL){ var nm = CM_METAL[k][0]; if(new RegExp("\\b" + nm + (nm === "aluminium" ? "|\\baluminum" : "") + "\\b", "i").test(t) || new RegExp("(?:\\bof|\\band|,|contain(?:s|ing))\\s+" + k + "\\b(?![A-Z0-9a-z])").test(t) || new RegExp("\\(\\s*" + k + "\\s*(?:\\+|/|and)|(?:\\+|/)\\s*" + k + "\\s*\\)|\\b" + k + "\\s*/\\s*[A-Z][a-z]?\\b|\\b[A-Z][a-z]\\s*/\\s*" + k + "\\b").test(t)) found.push(k); }
+  if(found.length !== 2 || !/excess|more than enough/i.test(t)) return null;
   var tm = cmNoM(t), ms = cmAll(/(\d+(?:\.\d+)?)\s*(mg|g|kg)\b(?!\s*\/)/g, tm), seen = {}; ms = ms.filter(function(x){ var k2 = parseFloat(x[1]) + x[2]; if(seen[k2]) return false; return seen[k2] = true; }); if(ms.length !== 1) return null;
   var acid = cmAcid(tm); tm = acid.rest;
   var mass = parseFloat(ms[0][1]) * {mg:0.001, g:1, kg:1000}[ms[0][2]], given = cmGivenM(t), L = [{k:"head", t:"Metal mixture + excess acid — two equations, two unknowns"}];
@@ -12660,7 +12729,7 @@ function cmMixture(t){
     var V = parseFloat(vm[1]) * (/^(?:m|cm)/i.test(vm[2]) ? 0.001 : 1);
     if(/\bs\.?t\.?p\b/i.test(t)){ n = V / 22.414; S("At s.t.p.: n(H2) = " + cmF(V) + " L / 22.414 L/mol = " + cmF(n) + " mol"); }
     else {
-      var tc = /(\d+(?:\.\d+)?)\s*(°\s*C|K\b)/.exec(tm), vp = /vapou?r\s+pressure[^0-9]*(?:\d+(?:\.\d+)?\s*°\s*C[^0-9]*)?(\d+(?:\.\d+)?)\s*(mmHg|torr|kPa|atm)/i.exec(tm);
+      var tc = /(\d+(?:\.\d+)?)\s*(°\s*C|K\b)/.exec(tm), vp = /(?:vapou?r\s+pressure|\bP_?\(?\s*(?:water|H2O)\b\)?)[^0-9]*(?:\d+(?:\.\d+)?\s*°\s*C[^0-9]*)?(\d+(?:\.\d+)?)\s*(mmHg|torr|kPa|atm)/i.exec(tm);
       var rest = vp ? tm.slice(0, vp.index) + " " + tm.slice(vp.index + vp[0].length) : tm, pm = /(\d+(?:\.\d+)?)\s*(mmHg|torr|kPa|atm|bar)\b/i.exec(rest); if(!tc || !pm) return null;
       var T = parseFloat(tc[1]) + (tc[2] === "K" ? 0 : 273.15), Pt = parseFloat(pm[1]) * CM_ATM[pm[2].toLowerCase()], Pv = 0;
       if(/over water|wet\b/i.test(t)){
@@ -12685,16 +12754,36 @@ function cmMixture(t){
   return {lines:L};
 }
 function cmVent(t){
-  if(!/\b(?:vent\w*|escap\w*|leak\w*|bled|releas\w*)\b/i.test(t) || !/\b(?:rigid|cylinder|container|vessel|tank|flask)\b/i.test(t)) return null;
-  var tm = cmNoM(t), P = "(\\d+(?:\\.\\d+)?)\\s*(atm|mmHg|torr|kPa|bar)\\b";
-  var F = "(N2|O2|H2|He|Ne|Ar|CO2|CH4|CO|Cl2|NH3)", gs = cmAll(new RegExp("\\b" + F + "\\b\\)?\\s*(?:gas\\s*)?(?:\\(|at|=|with a (?:partial )?pressure of|has a (?:partial )?pressure of)\\s*(?:a (?:partial )?pressure of\\s*)?" + P, "g"), tm)
-    .concat(cmAll(new RegExp("partial pressure of (?:the )?(?:[a-z]+ )?\\(?" + F + "\\)?\\s*(?:is|=)\\s*" + P, "g"), tm));
+  if(!/\b(?:vent\w*|escap\w*|leak\w*|bled|releas\w*)\b|\blet\w*\b[^.?]{0,40}\bout\b|\b(?:got|gets?) out\b|\bleft (?:through|the)\b/i.test(t) || !/\b(?:rigid|cylinder|container|vessel|tank|flask)\b/i.test(t)) return null;
+  var tm = cmNoM(t).replace(/\bnitrogen\b(?:\s*\(N2\))?/gi, "N2").replace(/\boxygen\b(?:\s*\(O2\))?/gi, "O2").replace(/\bhydrogen\b(?:\s*\(H2\))?/gi, "H2").replace(/\bhelium\b(?:\s*\(He\))?/gi, "He")
+    .replace(/(\d)\s*torr\b(?:\s*\(mm\s*Hg\))?/gi, "$1 mmHg").replace(/(\d)\s*mm\s+Hg\b/g, "$1 mmHg");
+  var P = "(\\d+(?:\\.\\d+)?)\\s*(atm|mmHg|kPa|bar)\\b", F = "(N2|O2|H2|He|Ne|Ar|CO2|CH4|CO|Cl2|NH3)", gs = [], used = {};
+  /* every pressure in the question is a gas's partial pressure or the pressure after venting */
+  function take(rx, gi, pi){ var g = new RegExp(rx, "g"), m; while((m = g.exec(tm))){ var at = m.index + m[0].lastIndexOf(m[pi] + "") ; if(!used[at]){ used[at] = "g"; gs.push([m[0], m[gi], m[pi], m[pi + 1]]); } } }
+  take("\\b[pP](?:_|\\s*\\()\\s*" + F + "\\s*\\)?\\s*(?:=|:|is)?\\s*" + P, 1, 2);
+  take("partial pressure (?:of )?(?:the )?" + F + "\\s*(?:is|=|:)?\\s*" + P, 1, 2);
+  take("\\b" + F + "\\s+partial pressure\\s*(?:is|=|:)?\\s*" + P, 1, 2);
+  take("\\b" + F + "\\s+one\\s+is\\s+" + P, 1, 2);
+  take("\\b" + F + "\\b\\)?\\s*(?:gas\\s*)?(?:\\(|at\\s|=|with a (?:partial )?pressure of|has a (?:partial )?pressure of)\\s*(?:a (?:partial )?pressure of\\s*)?" + P, 1, 2);
+  var rs = /partial pressures\b(?:(?!\.\s)[^;]){0,110}?\b(?:are|of|being)\s*(\d+(?:\.\d+)?)\s*(atm|mmHg|kPa|bar)\s*and\s*(\d+(?:\.\d+)?)\s*(atm|mmHg|kPa|bar)/.exec(tm);
+  if(rs && !gs.length){
+    var lead = tm.slice(0, rs.index + rs[0].indexOf(rs[1])), order = [], fm, fr = new RegExp("\\b" + F + "\\b", "g"); while((fm = fr.exec(lead))) if(order.indexOf(fm[1]) < 0) order.push(fm[1]);
+    if(order.length === 2){ gs.push([rs[0], order[0], rs[1], rs[2]], [rs[0], order[1], rs[3], rs[4]]); used[rs.index + rs[0].indexOf(rs[1])] = "g"; used[rs.index + rs[0].lastIndexOf(rs[3])] = "g"; }
+  }
   var seen = {}, clash = false; gs = gs.filter(function(g){ var p = parseFloat(g[2]) * CM_ATM[g[3].toLowerCase()]; if(seen[g[1]] === undefined){ seen[g[1]] = p; return true; } if(Math.abs(seen[g[1]] - p) > 1e-9) clash = true; return false; });
-  var vol = /(\d+(?:\.\d+)?)\s*(?:L|litres?|liters?|dm\^?3|dm³)(?![A-Za-z*·\/])/.exec(tm), temps = [];
+  var vol = /(\d+(?:\.\d+)?)\s*-?\s*(?:L|litres?|liters?|dm\^?3|dm³)(?![A-Za-z*·\/])/.exec(tm), temps = [];
   cmAll(/(\d+(?:\.\d+)?)\s*(°\s*C|K\b)/g, tm).forEach(function(x){ var k = parseFloat(x[1]) + (x[2] === "K" ? 0 : 273.15); if(!temps.some(function(q){ return Math.abs(q.k - k) < 1e-9; })) temps.push({k:k, v:x[1]}); });
-  var hot = /heated[^.\d]{0,30}?(\d+(?:\.\d+)?)\s*(?:°\s*C|K\b)/i.exec(tm); if(hot && temps.length === 2 && temps[0].v === hot[1]) temps.reverse();
-  var fin = new RegExp("(?:drops?|falls?|reduced|decreas\\w*|lowered) (?:back )?to\\s*" + P, "i").exec(tm) || new RegExp("(?:vent\\w*|escap\\w*|leak\\w*|bled|releas\\w*)[^\\d]*?(?:to|until|reaches|is)\\s*(?:[A-Za-z ]*?)" + P, "i").exec(tm) || new RegExp("(?:final|total) pressure[^\\d]*?(?:is|of|=|to)\\s*" + P, "i").exec(tm);
-  if(clash || !gs.length || !vol || temps.length !== 2 || !fin) return null;
+  var hot = /(?:heated|warmed|heat (?:it|the \w+))[^.\d]{0,30}?(\d+(?:\.\d+)?)\s*(?:°\s*C|K\b)/i.exec(tm) || /final temperature\s*(?:is|of|=|:)?\s*(\d+(?:\.\d+)?)/i.exec(tm); if(hot && temps.length === 2 && temps[0].v === hot[1]) temps.reverse();
+  var fins = [], pr = new RegExp(P, "g"), m2, other = false;
+  while((m2 = pr.exec(tm))){
+    if(used[m2.index]) continue;
+    var pre = tm.slice(Math.max(0, m2.index - 90), m2.index).split(/[.?;\n]\s*/).pop(), val = parseFloat(m2[1]) * CM_ATM[m2[2].toLowerCase()], again = gs.some(function(g){ return Math.abs(seen[g[1]] - val) < 1e-9; });
+    if(/(?:drop\w*|f[ae]ll\w*|reduc\w*|decreas\w*|lower\w*|down|brought down|vent\w*[^\d]{0,30})\s*(?:back\s*)?to\s*$|(?:final|total) pressure[^\d]*(?:is|of|=|to|:|reaches)\s*$|P_?\(?(?:total|final)\)?\s*=\s*$|final[^\d]{0,80}:\s*$|(?:until|till)[^\d]{0,50}(?:is|reaches|=)\s*(?:down to\s*)?$/i.test(pre)) fins.push({p:val, m:m2});
+    else if(!again) other = true;
+  }
+  if(fins.some(function(f){ return Math.abs(f.p - fins[0].p) > 1e-9; })) other = true;
+  var fin = fins.length ? [fins[0].m[0], fins[0].m[1], fins[0].m[2]] : null;
+  if(clash || other || !gs.length || !vol || temps.length !== 2 || !fin) return null;
   var V = parseFloat(vol[1]), T1 = temps[0].k, T2 = temps[1].k;
   var P2 = parseFloat(fin[1]) * CM_ATM[fin[2].toLowerCase()], given = cmGivenM(t), L = [{k:"head", t:"Rigid cylinder: heated, then vented"}];
   function S(x){ L.push({k:"step", t:x}); } function A(x){ L.push({k:"ans", t:x}); }
@@ -12747,22 +12836,43 @@ function scRoast(text){
   var eq = /((?:\d+\s*)?[A-Z][A-Za-z0-9]*(?:\((?:s|g|l|aq)\))?(?:\s*\+\s*(?:\d+\s*)?[A-Z][A-Za-z0-9]*(?:\((?:s|g|l|aq)\))?)*)\s*->\s*((?:\d+\s*)?[A-Z][A-Za-z0-9]*(?:\((?:s|g|l|aq)\))?(?:\s*\+\s*(?:\d+\s*)?[A-Z][A-Za-z0-9]*(?:\((?:s|g|l|aq)\))?)*)/.exec(t);
   if(!eq) return null;
   function side(s){ var o = {}; s.split("+").forEach(function(p){ var m = /^\s*(\d*)\s*([A-Z][A-Za-z0-9]*)/.exec(p); if(m) o[m[2]] = m[1] ? +m[1] : 1; }); return o; }
-  var L0 = side(eq[1]), R0 = side(eq[2]), sm = /(\d+(?:\.\d+)?)\s*g\s+(?:(?:sample|portion|piece|mass)\s+)?(?:of\s+)?(?:an?\s+)?(impure\s+)?([A-Z][A-Za-z0-9]*)/.exec(t);
-  if(!sm || !L0[sm[3]]) return null;
-  var main = sm[3], mass = parseFloat(sm[1]), pm = /(\d+(?:\.\d+)?)\s*%\s*(?:pure\b|purity|[A-Z][A-Za-z0-9]*\s+by\s+mass|by\s+mass)/.exec(t) || /purity\s*(?:of|is|=)\s*(\d+(?:\.\d+)?)\s*%/i.exec(t);
-  if(!pm && (sm[2] || /\bore\b|impure|impurit|gangue/i.test(t))) return null;
-  var pur = pm ? parseFloat(pm[1]) / 100 : 1, given = cmGivenM(t);
+  var L0 = side(eq[1]), R0 = side(eq[2]), main = null, k;
+  for(k in L0) if(k !== "O2"){ if(main) return null; main = k; }
+  if(!main) return null;
+  var sideRe = /(\d+(?:\.\d+)?)\s*%\s*of\s+(?:the\s+)?SO2[^.;\n]{0,40}?(?:oxidi[sz]|convert|turn|becom|chang)[^.;\n]{0,30}?SO3/i, side3 = sideRe.exec(t);
+  var noSide = side3 ? t.replace(side3[0], " ") : t;
+  var masses = cmAll(/(\d+(?:\.\d+)?)\s*g(?![A-Za-z\/*^])/g, t); if(masses.length !== 1) return null;
+  var pcts = cmAll(/(\d+(?:\.\d+)?)\s*%/g, noSide); if(pcts.length > 1) return null;
+  var impure = /\bpur(?:e|ity)\b|impur|gangue|\bore\b|by mass|w\/w|content|of the mass|contains|dirty/i.test(t);
+  if(pcts.length ? !impure : /impur|gangue|\bore\b|dirty/i.test(t)) return null;
+  var mass = parseFloat(masses[0][1]), pur = pcts.length ? parseFloat(pcts[0][1]) / 100 : 1, given = cmGivenM(t);
+  t.split(/\n|\.\s/).forEach(function(line){
+    if(!/molar mass|g\s*\/\s*mol|\bM\(/i.test(line)) return;
+    cmAll(/\bM\(\s*([A-Z][A-Za-z0-9]*)\s*\)\s*=\s*(\d+(?:\.\d+)?)/g, line).forEach(function(m){ given[m[1]] = parseFloat(m[2]); });
+    cmAll(/(\d+\.\d+)\s*g\s*\/\s*mol\s*\(\s*([A-Z][A-Za-z0-9]*)\s*\)/g, line).forEach(function(m){ given[m[2]] = parseFloat(m[1]); });
+    cmAll(/\b([A-Z][A-Za-z]*[0-9]*[A-Za-z0-9]*)\s*(?:=|:)?\s+(\d+\.\d+)(?!\s*(?:M\b|m?L\b|%|g(?!\s*\/\s*mol)))/g, line).forEach(function(m){ if(!given[m[1]] && s5Formula(m[1]) && Math.abs(s5Formula(m[1]).mass - parseFloat(m[2])) < 1) given[m[1]] = parseFloat(m[2]); });
+  });
   function M(f){ var inline = new RegExp("\\b" + f + "\\s*\\(\\s*M\\s*=\\s*(\\d+(?:\\.\\d+)?)").exec(t); if(inline) return parseFloat(inline[1]); return given[f] || s5Formula(f).mass; }
-  var sols = [], m, V = "(\\d+(?:\\.\\d+)?)\\s*(mL|cm\\^?3|cm³|L|dm\\^?3|dm³)", C = "(\\d+(?:\\.\\d+)?)\\s*(?:M|mol\\s*\\/\\s*(?:L|dm\\^?3|dm³))", re = new RegExp(V + "\\s*(?:of\\s+)?(?:an?\\s+)?" + C + "\\s*(?:aqueous\\s+|dilute\\s+)?(NaOH|KOH|HCl|H2SO4)", "g");
-  while((m = re.exec(t))) sols.push({V:parseFloat(m[1]) * (/^(?:m|cm)/i.test(m[2]) ? 0.001 : 1), c:parseFloat(m[3]), r:m[4]});
-  if(!sols.length) return null;
+  /* each solution is the volume and concentration stated in the same clause as its name */
+  var sols = [], found = {}, bad = false;
+  t.split(/\n|;|\.(?=\s)|\bwhile\b|\bbut\b|\bthen\b|\band separately\b/i).forEach(function(cl){
+    var names = cl.match(/NaOH|KOH|HCl|H2SO4/g); if(!names) return;
+    var one = names.every(function(x){ return x === names[0]; });
+    var v = cmAll(/(\d+(?:\.\d+)?)\s*(mL|cm\^?3|cm³|dm\^?3|dm³|L)(?![A-Za-z0-9\/*^])/g, cl), c = cmAll(/(\d+(?:\.\d+)?)\s*M(?![A-Za-z(])/g, cl);
+    if(!v.length && !c.length) return;
+    if(!one || v.length !== 1 || c.length !== 1){ bad = true; return; }
+    var so = {V:parseFloat(v[0][1]) * (/^(?:m|cm)/.test(v[0][2]) ? 0.001 : 1), c:parseFloat(c[0][1]), r:names[0]};
+    if(found[so.r]){ if(found[so.r].V !== so.V || found[so.r].c !== so.c) bad = true; return; }
+    found[so.r] = so; sols.push(so);
+  });
+  if(bad || !sols.length) return null;
   var pure = mass * pur, n0 = pure / M(main), nOf = {}, k;
   for(k in R0) nOf[k] = n0 * R0[k] / L0[main];
   var L = [{k:"head", t:"Roasting, then each product treated separately"}];
   function S(x){ L.push({k:"step", t:x}); } function A(x){ L.push({k:"ans", t:x}); }
   S("Pure " + main + " = " + cmF(mass) + " g × " + cmF(pur * 100) + " % = " + cmF(pure) + " g = " + cmF(n0) + " mol  (M = " + cmF(M(main)) + " g/mol)");
   for(k in R0) S("From the equation: n(" + k + ") = " + cmF(n0) + " × " + R0[k] + "/" + L0[main] + " = " + cmF(nOf[k]) + " mol");
-  var side3 = /(\d+(?:\.\d+)?)\s*%\s*of\s+(?:the\s+)?SO2\s*(?:\(g\))?\s*(?:is\s+|gets\s+|were\s+|was\s+)?(?:oxidi[sz]\w*|converted)\s*(?:further\s+)?(?:to|into)\s+SO3/i.exec(t), did = 0, i;
+  var did = 0, i;
   for(i = 0; i < sols.length; i++){
     var s = sols[i], nr = s.V * s.c;
     if(s.r === "NaOH" || s.r === "KOH"){
@@ -12798,30 +12908,44 @@ function scRoast(text){
 /* ===== projectile launched at an angle, optionally with a target moving along the ground ===== */
 function scProjTarget(text){
   var t = kText(text).replace(/₀/g, "0"), low = t.toLowerCase();
-  if(!/launch|project|fired|shot|thrown|kicked/.test(low) || !/(?:above|below|to) the horizontal|angle of (?:elevation|projection|depression)/.test(low)) return null;
-  if(/drag|wind|spin|bounc|incline|slope|wall|fence|goal ?post|net\b|with air resistance|seconds? (?:later|after)|after a delay/.test(low)) return null;
-  var ang = t.match(new RegExp(KN + "\\s*(?:°|degrees?)", "g")) || []; if(ang.length !== 1) return null;
-  var th = parseFloat(ang[0]); if(/below the horizontal|angle of depression/.test(low)) th = -Math.abs(th); if(!(Math.abs(th) < 90)) return null;
-  var g = kG(t), body = t.replace(new RegExp("\\bg\\s*=\\s*" + KN + "\\s*m/s(?:\\^2|²)?", "g"), " ");
-  var sent = body.split(/[.?!;]\s+|\n/), v0 = null, vt = null, x0 = null, h = null, tgt = null, dir = 0, i, m, bad = false;
-  var OBJ = "(rover|target|car|truck|boat|ship|vehicle|robot|cart|runner|train)";
-  for(i = 0; i < sent.length; i++){
-    var s = sent[i], sl = s.toLowerCase(), om = new RegExp("\\b" + OBJ + "\\b").exec(sl), sp = s.match(new RegExp(KN + "\\s*m/s(?![\\^²\\d])", "g")) || [];
-    var launch = /launch|project|fired|shot|thrown|kicked/.test(sl) && /horizontal|angle|elevation|depression/.test(sl);
-    if(sp.length > 1) bad = true;
-    else if(sp.length === 1){ if(launch && v0 === null) v0 = parseFloat(sp[0]); else if(om && vt === null) vt = parseFloat(sp[0]); else bad = true; }
-    if(om && !launch){
-      tgt = tgt || om[1];
-      if((m = new RegExp(KN + "\\s*m\\s+(?:downrange|away|ahead|from|in front|horizontally)").exec(sl)) || (m = new RegExp("(?:distance of|at x ?=|starts at)\\s*" + KN + "\\s*m(?![\\w/])").exec(sl))){ if(x0 === null) x0 = parseFloat(m[1]); }
-      if(/moves? away|moving away|drives? away|driving away|recedes?|same direction/.test(sl)) dir = 1;
-      else if(/towards?|approach|closer/.test(sl)) dir = -1;
-      else if(/stationary|at rest|parked|not moving/.test(sl)){ vt = 0; dir = 1; }
-    }
-    if(h === null && ((m = new RegExp(KN + "\\s*m\\s+(?:above|high)").exec(sl)) || (m = new RegExp("(?:height of|cliff of height|tower of height)\\s*" + KN + "\\s*m(?![\\w/])").exec(sl)) || (m = new RegExp("from (?:a |an |the )?" + KN + "\\s*m[- ](?:high |tall )?(?:cliff|tower|building|platform)").exec(sl)))) h = parseFloat(m[1]);
+  if(!/launch|project|fired|fires|shot|thrown|throws|kicked|hurled|catapult|leaves|released|goes off/.test(low) || !/horizontal|angle of (?:elevation|projection|depression)|(?:an )?elevation of\s*\d|angle of\s*\d|launch angle/.test(low)) return null;
+  var rest = low.replace(/(?:neglect(?:ing)?|ignor(?:e|ing)|forget|no|negligible|without)\s+(?:the\s+)?(?:effects? of\s+)?(?:air[- ]?)?(?:resistance|drag)|(?:air[- ]?)?(?:resistance|drag)\s+(?:is\s+)?(?:negligible|neglected|ignored)/g, " ");
+  if(/drag|resistance|wind|spin|bounc|incline|slope|wall|fence|goal ?post|net\b|seconds? (?:later|after)|after a delay/.test(rest)) return null;
+  var ang = (t.match(new RegExp(KN + "\\s*(?:°|degrees?)", "g")) || []).map(parseFloat); if(!ang.length || ang.some(function(a){ return a !== ang[0]; })) return null;
+  var th = ang[0]; if(/below (?:the )?horizontal|angle of depression|down(?:ward)? (?:from|of) (?:the )?horizontal/.test(low)) th = -Math.abs(th); if(!(Math.abs(th) < 90)) return null;
+  var g = kG(t), body = t.replace(new RegExp("\\bg\\s*=\\s*" + KN + "\\s*m/s(?:\\^2|²)?", "g"), " ").replace(/\b[ty]\s*=\s*0\b/g, " ");
+  var TGT = /\b(rover|target|car|truck|boat|ship|vehicle|robot|cart|runner|train)\b/i, tm = TGT.exec(body), tgt = tm ? tm[1].toLowerCase() : null;
+  function near(at, len, re, span){ var best = 1e9, m, r = new RegExp(re.source, "gi"), a = Math.max(0, at - span), seg = body.slice(a, at + len + span);
+    while((m = r.exec(seg))){ var p = a + m.index, d = p >= at + len ? p - at - len : at - p - m[0].length; var between = p >= at + len ? body.slice(at + len, p) : body.slice(p + m[0].length, at); if(/[.?!]\s|\n|;/.test(between)) d += 60; best = Math.min(best, Math.max(0, d)); }
+    return best; }
+  var speeds = [], lens = [], m, re = new RegExp(KN + "\\s*m/s(?![\\^²\\d])", "g"); while((m = re.exec(body))) speeds.push({v:parseFloat(m[1]), at:m.index, len:m[0].length});
+  re = new RegExp(KN + "\\s*m(?![\\w/^²])", "g"); while((m = re.exec(body))) lens.push({v:parseFloat(m[1]), at:m.index, len:m[0].length});
+  function uniq(a){ return a.filter(function(x, i){ return a.map(function(y){ return y.v; }).indexOf(x.v) === i; }); }
+  var TW = /rover|target|car\b|truck|boat|ship|vehicle|robot|cart|runner|train|constant|steady|mov|driv|reced|away|toward|approach/, LW = /launch|project|fir|shot|thrown|throw|kick|hurl|catapult|leaves|initial|muzzle|going/;
+  var v0 = null, vt = null, dir = 0, x0 = null, h = null;
+  if(speeds.length === 1) v0 = speeds[0].v;
+  else if(speeds.length === 2 && tgt){
+    var sc0 = speeds.map(function(x){ return near(x.at, x.len, TW, 70) - near(x.at, x.len, LW, 70); });
+    if(Math.abs(sc0[0] - sc0[1]) < 4) return null;
+    var ti = sc0[0] < sc0[1] ? 0 : 1; vt = speeds[ti].v; v0 = speeds[1 - ti].v;
+  } else return null;
+  if(tgt){
+    if(/mov\w* (?:directly |straight |farther |further )?away|driv\w* (?:directly |straight |farther |further )?away|away from the|reced|same direction|directed away/.test(low)) dir = 1;
+    else if(/towards?|approach|closer/.test(low)) dir = -1;
+    else if(/stationary|at rest|parked|not moving|fixed target/.test(low)){ vt = 0; dir = 1; }
+    if(vt === null || !dir) return null;
   }
-  if(bad || v0 === null || !(v0 > 0)) return null;
-  if(tgt && (x0 === null || vt === null || !dir)) return null;
-  if(h === null){ if(/cliff|tower|building|roof|platform|bridge|height of/.test(low.replace(/maximum height|greatest height/g, ""))) return null; h = 0; }
+  var HW = /cliff|high\b|height|above|tower|building|roof|platform|top of/, XW = /downrange|away|ahead|position|located|distance|from the (?:cliff|base|launch)|rover|target|in front/;
+  var list = uniq(lens);
+  if(list.length > 2) return null;
+  list.forEach(function(x){
+    var after = body.slice(x.at + x.len, x.at + x.len + 30), isH = /^\s*[- ]?(?:above|high\b|tall)/i.test(after), isX = /^\s*(?:down ?range|away|ahead|from|in front|straight ahead)/i.test(after);
+    if(!isH && !isX){ var dh = near(x.at, x.len, HW, 45), dx = near(x.at, x.len, XW, 45); if(dh === dx){ return; } isH = dh < dx; isX = !isH; }
+    if(isH){ h = h === null ? x.v : NaN; } else x0 = x0 === null ? x.v : NaN;
+  });
+  if(list.length !== (h !== null ? 1 : 0) + (x0 !== null ? 1 : 0) || (h !== null && h !== h) || (x0 !== null && x0 !== x0)) return null;
+  if(!(v0 > 0) || (tgt && x0 === null) || (!tgt && x0 !== null)) return null;
+  if(h === null){ if(/cliff|tower|building|roof|platform|bridge|height of/.test(low.replace(/maximum height|greatest height|peak height/g, ""))) return null; h = 0; }
   if(!tgt && h === 0 && th <= 0) return null;
   var G = g.v, rad = th * Math.PI / 180, vx = v0 * Math.cos(rad), vy = v0 * Math.sin(rad), T = (vy + Math.sqrt(vy * vy + 2 * G * h)) / G, R = vx * T, H = h + (vy > 0 ? vy * vy / (2 * G) : 0);
   if(!(T > 0)) return null;
@@ -12843,16 +12967,19 @@ function scProjTarget(text){
 /* ===== van der Waals gas, with an optional reversible adiabatic change ===== */
 function scVdw(text){
   var t = rsNorm(text).replace(/²/g, "^2").replace(/\*\s*/g, "*"), low = t.toLowerCase();
-  if(!/van der waals/.test(low)) return null;
+  if(!/van der waals|\bvdw\b|p_?vdw/.test(low)) return null;
   var a = /\ba\s*=\s*(\d+(?:\.\d+)?)\s*(L|dm\^?3|dm³|Pa|m)[^,;\n]*?(bar|atm|Pa|m\^?6)/.exec(t), b = /\bb\s*=\s*(\d+(?:\.\d+)?)\s*(L|dm\^?3|dm³|m\^?3|cm\^?3)/.exec(t);
   var Rm = /\bR\s*=\s*(0\.0?8\d+|8\.3\d+)\s*([A-Za-z0-9^*.·³()\/ -]{0,30})/.exec(t);
-  var n = /(\d+(?:\.\d+)?)\s*mol(?:es)?\b(?!\s*\/)/.exec(t), T = /(\d+(?:\.\d+)?)\s*(K\b|°\s*C)/.exec(t), vols = cmAll(/(\d+(?:\.\d+)?)\s*(?:L|litres?|liters?|dm\^?3|dm³)(?![A-Za-z^*·\/0-9])/g, t.replace(/\b[abR]\s*=\s*[^,;\n]*?(?=,| and |\.\s|\n|$)/g, " "));
+  var nm = /(^|[^0-9.^\/-])(\d+(?:\.\d+)?)\s*mol(?:es)?\b(?!\s*[\/^])/.exec(t), n = nm ? [nm[0], nm[2]] : null, T = /(\d+(?:\.\d+)?)\s*(K\b|°\s*C)/.exec(t), vols = cmAll(/(\d+(?:\.\d+)?)\s*(?:L|litres?|liters?|dm\^?3|dm³)(?![A-Za-z^*·\/0-9])/g, t.replace(/\b[abR]\s*=\s*[^,;\n]*?(?=,| and |\.\s|\n|$)/g, " "));
   if(!a || !b || !n || !T || !vols.length) return null;
+  var FIN = /(?:(?:expan|compress)[^.;?]{0,70}?\b(?:to|up to|until it (?:is|reaches))|final volume(?: of)?)\s+(?:a\s+(?:final\s+)?volume\s+of\s+)?$/i;
+  var start = vols.filter(function(v){ return !FIN.test(v.input.slice(Math.max(0, v.index - 110), v.index)); }), end = vols.filter(function(v){ return FIN.test(v.input.slice(Math.max(0, v.index - 110), v.index)); });
+  if(!start.length || start.some(function(v){ return v[1] !== start[0][1]; }) && !end.length && vols.length !== 2) return null;
   if(!/L|dm/.test(a[2]) || !/^(?:L|dm)/.test(b[2]) || !/^(?:bar|atm)$/.test(a[3])) return null;
   var unit = a[3], R;
   if(Rm){ var ru = Rm[2]; if(/J|Pa/.test(ru) || parseFloat(Rm[1]) > 1) R = unit === "bar" ? 0.0831446 : 0.0820574; else { var rp = /bar/i.test(ru) ? "bar" : /atm/i.test(ru) ? "atm" : (parseFloat(Rm[1]) > 0.0825 ? "bar" : "atm"); R = parseFloat(Rm[1]) * (rp === unit ? 1 : unit === "bar" ? 1.01325 : 1 / 1.01325); } }
   else R = unit === "bar" ? 0.0831446 : 0.0820574;
-  var nn = parseFloat(n[1]), TT = parseFloat(T[1]) + (T[2] === "K" ? 0 : 273.15), V = parseFloat(vols[0][1]), av = parseFloat(a[1]), bv = parseFloat(b[1]);
+  var nn = parseFloat(n[1]), TT = parseFloat(T[1]) + (T[2] === "K" ? 0 : 273.15), V = parseFloat(start[0][1]), av = parseFloat(a[1]), bv = parseFloat(b[1]);
   if(!(V > nn * bv)) return null;
   var Pi = nn * R * TT / V, first = nn * R * TT / (V - nn * bv), corr = av * nn * nn / (V * V), Pv = first - corr, dev = (Pv - Pi) / Pi * 100;
   var L = [{k:"head", t:"Real gas (van der Waals) and ideal gas"}];
@@ -12864,7 +12991,7 @@ function scVdw(text){
   A("van der Waals pressure = " + cmF(Pv) + " " + unit);
   A("Deviation from ideal = (P_vdw − P_ideal)/P_ideal × 100 = " + cmF(dev) + " %");
   if(/adiabat|isentrop/.test(low)){
-    var g = /(?:gamma|γ)\s*(?:=|is|of)\s*(\d+(?:\.\d+)?)/i.exec(t), V2 = /(?:to|into)\s+(?:a\s+(?:final\s+)?volume\s+of\s+)?(\d+(?:\.\d+)?)\s*(?:L|litres?|liters?|dm\^?3|dm³)/i.exec(t) || (vols.length === 2 ? vols[1] : null);
+    var g = /(?:gamma|γ)\s*(?:=|is|of)\s*(\d+(?:\.\d+)?)/i.exec(t), V2 = end[0] || (vols.length === 2 ? vols[1] : null);
     if(!g || !V2) L.push({k:"note", t:"Not computed: the adiabatic change needs both gamma and the final volume."});
     else { var gv = parseFloat(g[1]), v2 = parseFloat(V2[1]), T2 = TT * Math.pow(V / v2, gv - 1), P2 = Pi * Math.pow(V / v2, gv);
       S("Reversible adiabatic (ideal approximation), V: " + V + " → " + v2 + " L, γ = " + gv);
@@ -12887,9 +13014,32 @@ function phLossK(t){
   if(sum){ if(ks.length) return null; ks.push({n:1, k:parseFloat(sum[1])}); }
   return ks;
 }
+/* loss coefficients matched to the fitting they belong to; null when a fitting's value or number is unclear */
+function phFittings(t){
+  var words = {one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8}, out = [], seen = {}, bad = false;
+  var cls = [], NM = /entrance|inlet|exit|outlet|elbows?|bends?|valves?/i;
+  t.split(/[,;\n]|\.\s|\band\b/).forEach(function(c){ var last = cls.length ? cls[cls.length - 1] : ""; if(last && NM.test(last) && !/\d\.\d/.test(last) && !NM.test(c) && /^\s*K_?\w*\s*=\s*\d/.test(c)) cls[cls.length - 1] = last + " " + c; else cls.push(c); });
+  cls.forEach(function(cl){
+    var f = /entrance|inlet|exit|outlet|elbows?|bends?|valves?/i.exec(cl); if(!f) return;
+    var clean = cl.replace(/\d+\s*(?:°|degrees?|-degree)/g, " ").replace(/(?:friction factor\s*(?:f\s*)?(?:=|of|is)?|\bf\s*=)\s*\d+\.\d+/gi, " "), ks = cmAll(/(\d+\.\d+)(?![\d.]*\s*(?:m\b|mm|cm|kPa|kg|m\/s|%))/g, clean);
+    if(!ks.length) return;
+    var name = f[0].toLowerCase().replace(/s$/, "").replace("inlet", "entrance").replace("outlet", "exit").replace("bend", "elbow");
+    var names = (cl.match(/entrance|inlet|exit|outlet|elbows?|bends?|valves?/gi) || []).map(function(x){ return x.toLowerCase().replace(/s$/, "").replace("inlet", "entrance").replace("outlet", "exit").replace("bend", "elbow"); });
+    if(ks.length !== 1 || names.some(function(x){ return x !== name; }) || seen[name]){ bad = true; return; }
+    var n = 1;
+    if(name === "elbow" || name === "valve"){
+      var c = /\b(one|two|three|four|five|six|seven|eight)\b|(?:^|[^\d.])(\d)(?![\d.])/i.exec(clean.replace(/K_?\w*\s*=/g, " "));
+      if(c) n = c[1] ? words[c[1].toLowerCase()] : +c[2]; else if(/each|apiece|elbows|bends|valves/i.test(cl)) bad = true;
+    }
+    seen[name] = 1; out.push({n:n, k:parseFloat(ks[0][1])});
+  });
+  var written = (t.match(/\bK(?:_?[A-Za-z]{1,8})?\s*=\s*\d/g) || []).length;
+  if(bad || (out.length && written > out.length)) return null;
+  return out.length ? out : phLossK(t);
+}
 function phDims(t){
   function all(re){ var o = [], m; while((m = re.exec(t))) o.push(m); return o; }
-  return {D:all(/(?:\bD\s*=|diameter\s*(?:D\s*)?(?:=|of|is)?)\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)(?![\w\/])/g), L:all(/(?:\bL\s*=|length\s*(?:L\s*)?(?:=|of|is)?)\s*(\d+(?:\.\d+)?)\s*m(?![\w\/])/g), f:/(?:friction factor|\bf\b)[^0-9\n]{0,12}?(0\.\d+)/.exec(t)};
+  return {D:all(/(?:\bD\s*=|diameter\s*(?:D\s*)?(?:=|of|is)?\s*|(?=\d+(?:\.\d+)?\s*(?:mm|cm|m)\s+(?:across|wide|in diameter|diameter|bore)))\s*(\d+(?:\.\d+)?)\s*(mm|cm|m)(?![\w\/])/g), L:all(/(?:\bL\s*=|length\s*(?:L\s*)?(?:=|of|is)?\s*|(?=\d+(?:\.\d+)?\s*m\s+(?:long\b|in length|in total length)))\s*(\d+(?:\.\d+)?)\s*m(?![\w\/])/g), f:/(?:friction factor|\bf\b)[^0-9\n]{0,12}?(0\.\d+)/.exec(t)};
 }
 function scPumpHead(text){
   var t = kText(text).replace(/₁/g, "1").replace(/₂/g, "2").replace(/³/g, "^3"), low = t.toLowerCase();
@@ -12913,15 +13063,19 @@ function scPumpHead(text){
     }
   } else {
     if(/series|second pipe|two pipes|three pipes|diameters?[^.\n]{0,20}\d\s*(?:mm|cm|m)\s*(?:and|,)\s*\d/.test(low)) return null;
-    var d1 = phDims(t), ks1 = phLossK(t);
+    var d1 = phDims(t), ks1 = phFittings(t);
     if(d1.D.length !== 1 || d1.L.length !== 1 || !d1.f || !ks1 || !ks1.length) return null;
     segs.push({D:parseFloat(d1.D[0][1]) * scale[d1.D[0][2]], L:parseFloat(d1.L[0][1]), f:parseFloat(d1.f[1]), ks:ks1});
   }
   var z1 = one(/z_?1\s*=\s*(-?\d+(?:\.\d+)?)/), z2 = one(/z_?2\s*=\s*(-?\d+(?:\.\d+)?)/), dz = null;
   if(z1 !== null && z2 !== null) dz = z2 - z1;
   else { var up = /(\d+(?:\.\d+)?)\s*m\s+(?:higher|above the (?:lower|first|supply)[^.\n]{0,30})/i.exec(t) || /(?:elevation difference|difference in (?:elevation|level|surface levels?)|static lift|static head)\s*(?:of|is|=)?\s*(\d+(?:\.\d+)?)\s*m/i.exec(t); if(up) dz = parseFloat(up[1]); }
+  if(dz === null && /upper|higher/.test(low)){
+    var lv = cmAll(/(?:at (?:a |an )?(?:height|elevation|level)(?: of)?|\bat)\s*(\d+(?:\.\d+)?)\s*m(?![\w\/^])/g, t).map(function(x){ return parseFloat(x[1]); });
+    if(lv.length === 2) dz = Math.abs(lv[1] - lv[0]);
+  }
   if(dz === null) return null;
-  var rho = one(/(?:density|ρ|\brho)\s*(?:=|of|is)?\s*(\d+(?:\.\d+)?)\s*kg/), rhoNote = ""; if(rho === null){ if(!/water/.test(low)) return null; rho = 1000; rhoNote = " (water, assumed)"; }
+  var rho = one(/(?:density|ρ|\brho)\s*(?:=|of|is)?\s*(\d+(?:\.\d+)?)\s*kg/); if(rho === null) rho = one(/(\d+(?:\.\d+)?)\s*kg\s*\/\s*m\^?3/); var rhoNote = ""; if(rho === null){ if(!/water/.test(low)) return null; rho = 1000; rhoNote = " (water, assumed)"; }
   var G = kG(t), g = G.v, pr = [], m, pre = /(\d+(?:\.\d+)?)\s*(kPa|MPa|Pa|bar)(?![A-Za-z])/g; while((m = pre.exec(t))) pr.push(m); if(pr.length > 1) return null;
   var dP = pr.length ? parseFloat(pr[0][1]) * {Pa:1, kPa:1000, MPa:1e6, bar:1e5}[pr[0][2]] : 0;
   if(pr.length && /absolute/.test(low)) return null;
@@ -13026,6 +13180,7 @@ function scAccepted(text, raw){
   var two = /\b(ball|car|train|stone|particle|body|trolley|truck|object|runner|cyclist)\s*(?:A|1)\b[\s\S]*\b\1\s*(?:B|2)\b/i.test(raw) || /\b(?:another|the second|a second)\s+(?:ball|car|train|stone|particle|body|trolley|truck|object|runner|cyclist)\b/i.test(raw);
   if(two && !res.twoBody) return scUnsupportedWords("it describes two separate bodies, and the nearest formula (" + head + ") is for one.");
   var bad = extra.filter(function(v){ return !scHarmless(v, res, raw); });
+  if(/neutrali[sz]|titrat/i.test(raw) && /H2SO4|H₂SO₄|sulf?ph?uric|H3PO4|Ca\(OH\)2|Ba\(OH\)2|Na2CO3/i.test(raw) && /dilut|c[₁1]\s*V[₁1]/i.test(head + " " + res.lines.map(function(l){ return l.t; }).join(" "))) return scUnsupportedWords("this is a neutralisation that is not one-to-one, and the dilution formula would give the wrong concentration.");
   if(res.value === undefined) return scUnsupportedWords("the nearest formula (" + head + ") has no valid solution for these values, so a sign or a stage of the motion is probably missing.");
   if(scUnnamed(text, res)) return scUnsupportedWords("the nearest formula (" + head + ") needs several values of the same kind and your question does not say which is which, so I have not used it.");
   if(bad.length) return scUnsupportedWords("the nearest formula (" + head + ") would ignore " + bad.map(function(v){ return v.raw + " " + v.ustr; }).join(", ") + ", so it is probably the wrong one and I have not used it.");
@@ -13040,6 +13195,90 @@ function scMultiBody(text){
   return new RegExp("\\b" + obj + "\\s*(?:1|A)\\b[\\s\\S]*\\b" + obj + "\\s*(?:2|B)\\b").test(t) || new RegExp("\\b(?:first|one)\\s+" + obj + "\\b[\\s\\S]*\\b(?:second|other|another)\\s+" + obj + "\\b", "i").test(t) || /reaction time/i.test(t) && /brak|decelerat/i.test(t);
 }
 function scUnsupportedWords(why){ return {lines:[{k:"head", t:"Word problem"}, {k:"err", t:"Unsupported multi-step word problem" + (why ? ": " + why : ".")}, {k:"note", t:"I have not mixed its numbers into one formula. Ask one step at a time (one object, one stage), or type the equations with symbols, for example  s = u*t + 0.5*a*t^2, u = 20, a = -4.5, t = 2, find s."}]}; }
+/* ===== comparisons and the fraction key ===== */
+/* true / false, or null when rounded values are too close to tell apart */
+function cmpHolds(a, b, op){
+  var c = xCmp(a, b);
+  if((a.i || b.i) && isDec(a) && isDec(b)){ var x = toNum(a), y = toNum(b); if(Math.abs(x - y) <= 1e-12 * Math.max(Math.abs(x), Math.abs(y), 1)) return null; }
+  if(op === "<") return c < 0; if(op === ">") return c > 0; if(op === "≤" || op === "<=") return c <= 0; return c >= 0;
+}
+/* a typed comparison such as 2^10 > 10^3 on the keypad; null when there is no comparison sign */
+function cmpKeypad(ex, ctx){
+  var p = String(ex).split(/(<=|>=|≤|≥|<|>)/); if(p.length < 3) return null;
+  var all = true, i, v = [];
+  for(i = 0; i < p.length; i += 2){ if(!p[i].replace(/\s/g, "")) throw new Error("Put a value on both sides of " + (p[i - 1] || p[i + 1])); v.push(evaluate(p[i], ctx)); }
+  for(i = 1; i < p.length; i += 2){ var ok = cmpHolds(v[(i - 1) / 2], v[(i + 1) / 2], p[i]); if(ok === null) return "Cannot decide: too close to call"; if(!ok) all = false; }
+  return all ? "True" : "False";
+}
+/* the a/b key: a number just typed becomes the top; pressed again inside the top it moves to the bottom */
+function fracInsert(str, at){
+  if(str.slice(at, at + 4) === ")/()") return {s:str, c:at + 3};
+  var before = str.slice(0, at), m = /(?:^|[^0-9.A-Za-z_])(\d+(?:\.\d+)?|[a-zπ])$/.exec(before);
+  if(m) return {s:before.slice(0, at - m[1].length) + "((" + m[1] + ")/())" + str.slice(at), c:at - m[1].length + m[1].length + 5};
+  return {s:before + "(()/())" + str.slice(at), c:at + 2};
+}
+
+/* ===== output views. Only the printed text changes: digits are moved or rounded as strings, never re-computed ===== */
+/* significant-figure rounding of a plain decimal "123.456", half up, without passing through a Number */
+function ovRound(num, sig){
+  var dot = num.indexOf("."), ip = dot < 0 ? num : num.slice(0, dot), digits = ip + (dot < 0 ? "" : num.slice(dot + 1)), lead = 0;
+  while(lead < digits.length && digits.charAt(lead) === "0") lead++;
+  if(digits.length - lead <= sig) return num;
+  var cut = lead + sig, a = digits.slice(0, cut).split(""), i;
+  if(digits.charAt(cut) >= "5"){ for(i = a.length - 1; i >= 0; i--){ if(a[i] === "9") a[i] = "0"; else { a[i] = String(+a[i] + 1); break; } } if(i < 0){ a.unshift("1"); } }
+  var grown = a.length - cut, point = ip.length + grown, d = a.join("");
+  if(point >= d.length){ while(d.length < point) d += "0"; return d; }
+  return d.slice(0, point) + "." + d.slice(point, d.length - grown);
+}
+/* the same value written as m×10^n (eng: n a multiple of 3); no digit is dropped */
+function ovSci(num, eng){
+  var dot = num.indexOf("."), ip = dot < 0 ? num : num.slice(0, dot), digits = ip + (dot < 0 ? "" : num.slice(dot + 1)), lead = 0;
+  while(lead < digits.length && digits.charAt(lead) === "0") lead++;
+  if(lead === digits.length) return num;
+  var e = ip.length - 1 - lead, shift = eng ? ((e % 3) + 3) % 3 : 0, m = digits.slice(lead), head = shift + 1;
+  if(dot < 0) m = m.replace(/0+$/, "");
+  while(m.length < head) m += "0";
+  var out = m.slice(0, head) + (m.length > head ? "." + m.slice(head) : ""), n = e - shift;
+  return n === 0 ? num : out + "×10^" + n;
+}
+/* compact: at most 6 significant figures; a long whole number becomes m×10^n */
+function ovCompactText(t){
+  return String(t).replace(/(^|[^A-Za-z0-9_.^])(\d+(?:\.\d+)?)(?![\d.]|e[+\-]?\d|×10)/g, function(w, pre, num){
+    if(num.indexOf(".") >= 0) return pre + ovRound(num, 6);
+    return num.length > 9 ? pre + ovSci(ovRound(num, 6), false).replace(/\.?0+×/, "×") : w;
+  });
+}
+/* notation: only the stated results (the number after = or ≈ that no operator follows) are rewritten */
+function ovNotationText(t, eng){
+  return String(t).replace(/([=≈]\s*[\-−]?)(\d+(?:\.\d+)?)(?![\d.]|e[+\-]?\d|×10|\s*[×÷\/^(+\-−·*])/g, function(w, pre, num){
+    var v = parseFloat(num); return v !== 0 && (v >= 1000 || v < 0.01) ? pre + ovSci(num, eng) : w;
+  });
+}
+/* opts: {compact, sci: 0 off / 1 scientific / 2 engineering, answersOnly, exact} */
+function ovView(lines, opts){
+  var out = [], hidden = 0, exact = /^(?:=\s*-?\d+\/\d+\b|Exact (?:fraction|form)|decimal: .*repeating)/;
+  var hasExact = !!opts.exact && lines.some(function(l){ return exact.test(String(l.t)); });
+  lines.forEach(function(l){
+    var t = String(l.t), k = l.k;
+    if(k === "svg" || k === "table"){ if(opts.answersOnly && k === "svg"){ hidden++; return; } out.push(l); return; }
+    if(hasExact && exact.test(t)) k = "ans";
+    else if(hasExact && k === "ans" && /^(?:=\s*)?-?\d+\.\d{7,}/.test(t)){ hidden++; return; }
+    if(opts.answersOnly){
+      /* anything that qualifies an answer stays: what was not done, and what was assumed */
+      var keep = k === "ans" || k === "err" || k === "head" || k === "note" && /^(?:Not computed|Precision note)|assum|I used|taken as|standard value|not given|as stated/i.test(t);
+      if(!keep){ hidden++; return; }
+    }
+    if((k === "ans" || k === "step") && t.indexOf("repeating") < 0){
+      if(opts.compact) t = ovCompactText(t);
+      if(opts.sci && k === "ans") t = ovNotationText(t, opts.sci === 2);
+    }
+    out.push({k:k, t:t});
+  });
+  if(opts.exact && !hasExact) out.push({k:"note", t:"No exact fraction or root form is available for this result; the digits shown are a rounded decimal."});
+  if(hidden) out.push({k:"note", t:hidden + " line" + (hidden > 1 ? "s" : "") + " of working hidden."});
+  return out;
+}
+
 /* the general (text) solver used when no domain solver matched */
 function solveTail(text0, seed){
   text0 = scClean(text0);
@@ -13243,19 +13482,37 @@ function scPipe(text){
 /* a second car that starts from rest behind one that reacts, brakes and stops */
 function kSetup(text){ var t = kText(text).replace(/^\s*\d{1,2}[.)]\s+(?=[A-Z])/, ""), m = /\n\s*(?:\d{1,2}[.)]\s*)?questions?\s*:/i.exec(t); return {all:t, setup:m ? t.slice(0, m.index) : t, ask:m ? t.slice(m.index) : ""}; }
 function scChase(text){
-  var R = scParts(kText(text)), P = {setup:R.given, ask:R.asks.join(" ")}, s = P.setup.replace(/\bg\s*(?:=|is)\s*\d+(?:\.\d+)?(?:\s*m\/s\^2)?/gi, " ");
-  if(!/behind/i.test(s) || !/reaction time/i.test(s) || !/from rest/i.test(s) || !/brak|decelerat/i.test(s) || /towards|opposite|second car (?:also )?brakes|friction|incline|slope/i.test(s)) return null;
-  var got = 0, bad = false;
-  function eat(re){ var m = new RegExp(re, "i").exec(s); if(!m) return null; s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); got++; return m; }
-  var N = "(\\d+(?:\\.\\d+)?)";
-  var mu = eat("(?:travell?ing|moving|driving|travels|moves)\\s+at\\s+" + N + "\\s*(km/h|m/s(?![\\^\\d]))"), mr = eat("reaction time\\s*(?:of|is|=)?\\s*" + N + "\\s*s(?![\\w/])"),
-      md = eat("(?:deceleration|braking)\\s*(?:of|is|=|at)?\\s*" + N + "\\s*m/s\\^2") || eat("(?:decelerates?|brakes?)\\s+at\\s+" + N + "\\s*m/s\\^2"),
-      mg = eat("from rest[^.\\d]{0,30}?" + N + "\\s*m\\s+(?:directly\\s+)?behind") || eat(N + "\\s*m\\s+(?:directly\\s+)?behind"),
-      ma = eat("accelerat\\w*[^.\\d]{0,60}?" + N + "\\s*m/s\\^2"), mf = eat("for\\s+" + N + "\\s*s(?![\\w/])");
-  if(!mu || !mr || !md || !mg || !ma || /\d/.test(s.replace(/\b[12](?:st|nd)\b/g, ""))) return null;
-  var u = parseFloat(mu[1]) * (mu[2].toLowerCase() === "km/h" ? 1 / 3.6 : 1), tr = parseFloat(mr[1]), a = parseFloat(md[1]), d = parseFloat(mg[1]), a2 = parseFloat(ma[1]), T = mf ? parseFloat(mf[1]) : null;
+  var R = scParts(kText(text)), P = {setup:R.given, ask:R.asks.join(" ")};
+  var s = kText(text).replace(/(^|\n|[.?!:]\s)[ \t]*(?:\d{1,2}[.)]|\([a-h\d]\))\s+(?=[A-Za-z])/g, "$1").replace(/\bquestion\s+\d+\s*[:.]/gi, " ").replace(/\b[12](?:st|nd)\b/gi, " ").replace(/\bg\s*(?:=|is)\s*\d+(?:\.\d+)?(?:\s*m\/s\^2)?/gi, " ").replace(/\b(?:car|vehicle)\s*[12]\b/gi, "car").replace(/\(\d\)/g, " ");
+  if(!/behind/i.test(s) || !/reaction|reacts?\b/i.test(s) || !/from rest|at rest|standstill|initially (?:at rest|stationary)/i.test(s) || !/brak|decelerat/i.test(s) || /towards|opposite|second car (?:also )?brakes|friction|incline|slope/i.test(s)) return null;
+  /* every number takes a role from the words around it; one that takes none, or a second value for a role, refuses the question */
+  var role = {}, bad = false, re = /(\d+(?:\.\d+)?)\s*(km\/h|m\/s\^2|m\/s²|m\/s|seconds?\b|secs?\b|s\b|m\b)?/g, m;
+  function put(k, v){ if(role[k] === undefined) role[k] = v; else if(Math.abs(role[k] - v) > 1e-9) bad = true; }
+  function lastCue(x, rx){ var g = new RegExp(rx.source, "gi"), y, at = -1; while((y = g.exec(x))) at = y.index; return at; }
+  while((m = re.exec(s))){
+    var v = parseFloat(m[1]), unit = m[2] || "", pre = s.slice(Math.max(0, m.index - 110), m.index), post = s.slice(m.index + m[0].length, m.index + m[0].length + 60);
+    var sp = pre.split(/[.?;]\s+/).pop(), pp = post.split(/[.?;]\s+/)[0];
+    if(unit === "km/h" || unit === "m/s"){ put("u", unit === "km/h" ? v / 3.6 : v); if(unit === "km/h") put("kmh", v); }
+    else if(/^m\/s/.test(unit)){
+      var d1 = lastCue(sp, /decelerat|brak|retard/), a1 = lastCue(sp, /(?:^|[^e])accelerat|speeds? up/);
+      if(d1 < 0 && a1 < 0){ d1 = /decelerat|brak|retard/i.test(pp) ? 0 : -1; a1 = /(?:^|\W)accelerat|speeds? up/i.test(pp) ? 0 : -1; }
+      if(d1 > a1) put("brake", v); else if(a1 > d1) put("acc", v); else bad = true;
+    }
+    else if(/^s/.test(unit)){
+      if(/\bt\s*=\s*$/i.test(sp) || /\b(?:at|when)\s+(?:the\s+)?(?:time\s+)?$/i.test(sp)) put("ask", v);
+      else if(/reaction|reacts?\b/i.test(sp.slice(-45)) || /^[^,]{0,12}(?:to react|reaction|of reaction)/i.test(pp) || /takes\s+(?:him|her|them|the driver)\s*$/i.test(sp)) put("tr", v);
+      else if(/accelerat|speeds? up/i.test(sp + " " + pp)) put("T", v);
+      else bad = true;
+    }
+    else if(unit === "m"){ if(/behind/i.test(pp.slice(0, 45)) || /behind[^\d]{0,30}$/i.test(sp)) put("gap", v); else bad = true; }
+    else bad = true;
+  }
+  if(bad || role.u === undefined || role.tr === undefined || role.brake === undefined || role.gap === undefined || role.acc === undefined) return null;
+  var u = role.u, tr = role.tr, a = role.brake, d = role.gap, a2 = role.acc, T = role.T === undefined ? null : role.T;
+  var mu = [null, role.kmh === undefined ? String(u) : String(role.kmh), role.kmh === undefined ? "m/s" : "km/h"];
+  if(role.kmh !== undefined && /\d+\.0\s*km\/h/.test(s)) mu[1] = /(\d+\.\d+)\s*km\/h/.exec(s)[1];
   if(!(u > 0 && a > 0 && d > 0 && a2 > 0)) return null;
-  if(T !== null && !/cruis|constant (?:velocity|speed)/i.test(P.setup.slice(P.setup.search(/from rest/i)))) return null;
+  if(T !== null && !/cruis|constant (?:velocity|speed)|(?:velocity|speed) (?:then )?(?:remains|stays|is held) constant|holds constant/i.test(s)) return null;
   var tb = u / a, ts = tr + tb, r = u * tr, b = u * u / (2 * a), tot = r + b;
   function x2(t){ var k = T === null ? t : Math.min(t, T); return 0.5 * a2 * k * k + (T === null ? 0 : a2 * T * Math.max(0, t - T)); }
   function v2(t){ return a2 * (T === null ? t : Math.min(t, T)); }
@@ -13272,6 +13529,7 @@ function scChase(text){
   A("Braking distance = " + kF(b) + " m"); A("Total stopping distance = " + kF(tot) + " m"); A("Time until it stops = " + kF(ts) + " s");
   H("Second car");
   var asks = [], rx = /\bat\s+t\s*=\s*(\d+(?:\.\d+)?)\s*s/gi, m; while((m = rx.exec(P.ask))) asks.push(parseFloat(m[1]));
+  if(!asks.length && role.ask !== undefined) asks.push(role.ask);
   if(!asks.length && T !== null) asks.push(T);
   asks.forEach(function(q){ S("x = ½·a·t² while accelerating" + (T !== null && q > T ? ", then constant speed" : "")); A("At t = " + q + " s: distance travelled = " + kF(x2(q)) + " m, velocity = " + kF(v2(q)) + " m/s"); A("Position from the first car's starting point = " + kF(x2(q) - d) + " m" + (x2(q) - d < 0 ? " (still behind it)" : "")); });
   if(tm === null){ A("The second car does not reach the first car."); return {lines:L}; }
@@ -13282,18 +13540,38 @@ function scChase(text){
 }
 /* open reservoir feeding a rising, narrowing pipe that discharges to the air */
 function scReservoir(text){
-  var t = kText(text).replace(/^\s*\d{1,2}[.)]\s+(?=[A-Z])/, "").replace(/m\s*\^?\s*3\s*\/\s*s|m³\s*\/\s*s/g, "m3ps"), N = "(\\d+(?:\\.\\d+)?)";
-  if(!/reservoir/i.test(t) || !/section\s*1/i.test(t) || !/section\s*2/i.test(t) || !/pipe/i.test(t) || /pump|turbine|venturi|minor loss|coefficient/i.test(t)) return null;
+  var t = kText(text).replace(/^\s*\d{1,2}[.)]\s+(?=[A-Z])/, "").replace(/m\s*\^?\s*3\s*\/\s*s|m³\s*\/\s*s/g, "m3ps").replace(/\b(?:point|station)\s+([12])\b/gi, "section $1").replace(/\bD_?([12])\s*=/g, "section $1 diameter ="), N = "(\\d+(?:\\.\\d+)?)";
+  if(!/reservoir|\btank\b/i.test(t) || !/section\s*1/i.test(t) || !/section\s*2/i.test(t) || !/pipe/i.test(t) || /pump|turbine|venturi|minor loss|coefficient/i.test(t)) return null;
   var low = t.toLowerCase();
-  if(!/discharg\w*[^.]{0,30}atmospher/.test(low)) return null;
-  var H = kRead(new RegExp(N + "\\s*m\\s+above\\s+(?:the\\s+)?(?:pipe\\s+)?(?:cent(?:er|re)\\s*line\\s+)?(?:(?:of\\s+the\\s+pipe\\s+)?at\\s+)?section\\s*1"), low);
-  var z = kRead(new RegExp("(?:rises?(?:\\s+by)?|elevation (?:gain|rise) of)\\s*" + N + "\\s*m(?![\\w/])"), low);
-  var D1 = kRead(new RegExp("section\\s*1,?\\s*the\\s+(?:pipe\\s+)?diameter\\s+is\\s+" + N + "\\s*m(?![\\w/])"), low);
-  var D2 = kRead(new RegExp("diameter\\s+of\\s+" + N + "\\s*m\\s+at\\s+section\\s*2"), low);
-  if(H === null || z === null || D1 === null || D2 === null || !(H > z)) return null;
-  var g = kG(t).v, f = kRead(new RegExp("friction factor\\s*(?:f\\s*)?(?:=|of|is)?\\s*" + N), low), L = kRead(new RegExp("length\\s*(?:l\\s*)?(?:=|of|is)?\\s*" + N + "\\s*m(?![\\w/])"), low);
-  var Da = kRead(new RegExp("d_?avg\\s*(?:=|is)\\s*" + N + "\\s*m(?![\\w/])"), low), rho = kRead(new RegExp("density\\s*(?:=|of|is)?\\s*" + N + "\\s*kg"), low) || 1000;
-  var Qa = kRead(new RegExp("flow rate\\s*(?:q\\s*)?(?:is|=|of)\\s*" + N + "\\s*m3ps"), low);
+  if(!/(?:discharg|exit|outlet|spill|dump|leaves)\w*[^.]{0,60}(?:atmospher|\bair\b)|outlet to atmospher/.test(low)) return null;
+  /* each length takes a role from the words around it; an unplaced length refuses the question */
+  var role = {}, bad = false, re = /(\d+(?:\.\d+)?)\s*(mm|cm|m)(?![\w\/^])/g, m;
+  function put(k, v){ if(role[k] === undefined) role[k] = v; else if(Math.abs(role[k] - v) > 1e-9) bad = true; }
+  var diam = [];
+  while((m = re.exec(low))){
+    var v = m[2] === "mm" ? parseFloat(m[1]) / 1000 : (m[2] === "cm" ? parseFloat(m[1]) / 100 : parseFloat(m[1]));
+    var left = low.slice(0, m.index), cut = Math.max(left.lastIndexOf(". "), left.lastIndexOf("\n"), left.lastIndexOf("; "), left.lastIndexOf("? "));
+    var right = low.slice(m.index + m[0].length), end = right.search(/\. |\n|; |\? /); right = end < 0 ? right : right.slice(0, end);
+    var pre = left.slice(cut + 1).slice(-70), post = right.slice(0, 55), near = pre.slice(-45);
+    if(/d_?\s*avg[^\d]{0,12}$|(?:average|mean)\s+(?:pipe\s+)?diameter(?:\s+of)?[^\d]{0,12}$/.test(pre)) put("Da", v);
+    else if(/length[^\d]{0,25}$|l_[a-z,]*\s*=\s*$|\bl\s*=\s*$/.test(pre) || /^\s*(?:of\s+)?(?:total\s+)?(?:equivalent\s+)?(?:pipe\s+)?length/.test(post)) put("L", v);
+    else if(/(?:rises?(?:\s+by)?|climbs(?:\s+by)?|goes up(?:\s+by)?|gains|(?:elevation (?:gain|rise)|rise)(?:\s+(?:of|from[^:]{0,40}:))?)\s*$/.test(near) || /^\s*(?:higher|in elevation|above section\s*1)/.test(post)) put("z", v);
+    else if(/^\s*(?:above|below (?:the )?(?:free |water |reservoir |tank )?surface)/.test(post) && /surface|reservoir|tank|centre|center/.test(pre + post)) put("H", v);
+    else if(/diameter|\bbore\b|\bwide\b|(?:narrows|necks(?: down)?|contracts|reduces) to\s*$|\(\s*$/.test(pre.slice(-45)) || /^\)?\s*(?:diameter|wide|bore)/.test(post)){
+      /* the section named last before the value owns it ("higher than section 1" is only a comparison) */
+      var after = /^[^,.;]{0,25}?\b(?:at|in)\s+section\s*([12])/.exec(right);
+      var before = after ? "section " + after[1] : (left.slice(cut + 1).replace(/than\s+section\s*[12]/g, "").match(/section\s*[12]/g) || []).pop() || (post.match(/section\s*[12]/) || [])[0];
+      diam.push({v:v, sec:before ? +before.slice(-1) : 0, narrow:/(?:narrow|neck|contract|reduc)\w*\s+(?:down\s+)?to\s*$/.test(pre)});
+    }
+    else bad = true;
+  }
+  diam.forEach(function(d){ if(d.sec) put("D" + d.sec, d.v); else if(d.narrow) put("D2", d.v); });
+  diam.forEach(function(d){ if(Math.abs(d.v - role.D1) > 1e-9 && Math.abs(d.v - role.D2) > 1e-9) bad = true; });
+  var H = role.H === undefined ? null : role.H, z = role.z === undefined ? null : role.z, D1 = role.D1 === undefined ? null : role.D1, D2 = role.D2 === undefined ? null : role.D2;
+  if(bad || H === null || z === null || D1 === null || D2 === null || !(H > z)) return null;
+  var g = kG(t).v, f = kRead(new RegExp("(?:friction factor\\s*(?:f\\s*)?(?:=|of|is)?|darcy\\s+f\\s*=|\\bf\\s*=)\\s*" + N), low), L = role.L === undefined ? null : role.L;
+  var Da = role.Da === undefined ? null : role.Da, rho = kRead(new RegExp("(?:density\\s*(?:=|of|is)?|ρ\\s*=)\\s*" + N + "\\s*kg"), low) || kRead(new RegExp(N + "\\s*kg\\s*/\\s*m(?:\\^3|³)"), low) || 1000;
+  var Qa = kRead(new RegExp("(?:actual|real)\\s+(?:volumetric\\s+)?(?:flow(?:\\s*rate)?(?:\\s*,?\\s*q)?|q)\\s*(?:is|=|of)?\\s*" + N + "\\s*m3ps"), low);
   var head = H - z, v = Math.sqrt(2 * g * head), A2 = Math.PI * D2 * D2 / 4, A1 = Math.PI * D1 * D1 / 4, Q = A2 * v;
   var out = [{k:"head", t:"Reservoir and pipe: Bernoulli, then Darcy–Weisbach"}];
   function S(x){ out.push({k:"step", t:x}); } function A(x){ out.push({k:"ans", t:x}); } function miss(x){ out.push({k:"note", t:"Not computed: " + x}); }
@@ -14327,7 +14605,8 @@ function wordsExtra(a){
     {l:"x²", i:"²", k:"post", c:"fn"}, {l:"7", i:"7"}, {l:"8", i:"8"}, {l:"9", i:"9"}, {l:"×", i:"×", k:"op", c:"op"},
     {l:"√", i:"√(", c:"fn"}, {l:"4", i:"4"}, {l:"5", i:"5"}, {l:"6", i:"6"}, {l:"−", i:"−", k:"op", c:"op"},
     {l:"xʸ", i:"^(", k:"op", c:"fn"}, {l:"1", i:"1"}, {l:"2", i:"2"}, {l:"3", i:"3"}, {l:"+", i:"+", k:"op", c:"op"},
-    {l:"n!", i:"!", k:"post", c:"fn"}, {l:"0", i:"0"}, {l:".", i:"."}, {l:"×10ˣ", i:"×10^(", k:"op", c:"fn"}, {l:"=", a:"eq", c:"eq"}
+    {l:"n!", i:"!", k:"post", c:"fn"}, {l:"0", i:"0"}, {l:".", i:"."}, {l:"×10ˣ", i:"×10^(", k:"op", c:"fn"}, {l:"=", a:"eq", c:"eq"},
+    {l:"a/b", a:"frac", c:"fn"}, {l:"<", i:"<", k:"op", c:"fn"}, {l:">", i:">", k:"op", c:"fn"}, {l:"≤", i:"≤", k:"op", c:"fn"}, {l:"≥", i:"≥", k:"op", c:"fn"}
   ];
   var FNK = [
     ["sin","sin("],["cos","cos("],["tan","tan("],["sin⁻¹","asin("],["cos⁻¹","acos("],
@@ -14583,8 +14862,8 @@ function wordsExtra(a){
     ta.addEventListener("input", function(){ S.solveText = ta.value; });
     p.appendChild(ta);
     bar = document.createElement("div"); bar.className = "sbar";
-    var keys = ["²","³","√","π","^","(",")","=","≤","≥","×","÷","Δ","∑","∫","≔","ω","θ","λ","μ","→","⇌","⁺","⁻","²⁺","e⁻","₂","₄","°"];
-    for(i = 0; i < keys.length; i++){ b = document.createElement("button"); b.className = "k s"; b.textContent = keys[i]; (function(ch){ b.addEventListener("click", function(){ insertAtCaret(ta, ch === "∑" ? "sum(" : ch === "∫" ? "integ(" : ch === "√" ? "√(" : ch); }); })(keys[i]); bar.appendChild(b); }
+    var keys = ["a/b","²","³","√","π","^","(",")","=","<",">","≤","≥","×","÷","Δ","∑","∫","≔","ω","θ","λ","μ","→","⇌","⁺","⁻","²⁺","e⁻","₂","₄","°"];
+    for(i = 0; i < keys.length; i++){ b = document.createElement("button"); b.className = "k s"; b.textContent = keys[i]; (function(ch){ b.addEventListener("click", function(){ if(ch === "a/b"){ var fi = fracInsert(ta.value, ta.selectionStart || 0); ta.value = fi.s; ta.selectionStart = ta.selectionEnd = fi.c; ta.focus(); S.solveText = ta.value; return; } insertAtCaret(ta, ch === "∑" ? "sum(" : ch === "∫" ? "integ(" : ch === "√" ? "√(" : ch); }); })(keys[i]); bar.appendChild(b); }
     p.appendChild(bar);
     var tf = document.createElement("div"); tf.id = "tblForm"; tf.style.display = "none";
     var tfIn = function(id, label, ph){ var l = document.createElement("label"), n = document.createElement("input"), sp = document.createElement("span"); sp.textContent = label; n.id = id; n.type = "text"; n.placeholder = ph; n.setAttribute("autocapitalize", "off"); n.setAttribute("autocorrect", "off"); n.setAttribute("spellcheck", "false"); l.appendChild(sp); l.appendChild(n); tf.appendChild(l); return n; };
@@ -14614,7 +14893,42 @@ function wordsExtra(a){
     }
     bca.addEventListener("click", function(){ var r = S.solveOut; if(!r || !r.lines || !r.lines.length){ toast("Solve something first"); return; } var t = plainLines(r, true); copyText(t || plainLines(r, false)); });
     bcw.addEventListener("click", function(){ var r = S.solveOut; if(!r || !r.lines || !r.lines.length){ toast("Solve something first"); return; } copyText(plainLines(r, false)); });
+    /* result filters */
+    var ofb = document.createElement("div"); ofb.id = "ofb"; ofb.style.display = "none"; p.appendChild(ofb);
+    var OV = {compact:lsGet("ic_ov_c") === "1", exact:false, only:lsGet("ic_ov_a") === "1", sci:parseInt(lsGet("ic_ov_s") || "0", 10) || 0};
+    function ofRow(){ var d = document.createElement("div"); d.className = "ofrow"; ofb.appendChild(d); return d; }
+    function ofBtn(row, id, label, fn){ var b = document.createElement("button"); b.className = "chip"; b.id = id; b.textContent = label; b.addEventListener("click", fn); row.appendChild(b); return b; }
+    var tierRow = ofRow(), viewRow = ofRow(), jumpRow = ofRow(); jumpRow.id = "ofJump";
+    function setTier(digits, compact, exact){
+      OV.compact = compact; OV.exact = exact; lsSet("ic_ov_c", compact ? "1" : "0");
+      if(digits && digits !== PREC){ PREC = digits; lsSet("ic_prec2", String(PREC)); render(); if(S.solveText){ ta.value = S.solveText; bs.click(); return; } }
+      show();
+    }
+    var tC = ofBtn(tierRow, "ofCompact", "Compact", function(){ setTier(PREC > 15 ? 15 : 0, true, false); });
+    var tS = ofBtn(tierRow, "ofStd", "Standard", function(){ setTier(15, false, false); });
+    var tH = ofBtn(tierRow, "ofHigh", "High (100)", function(){ setTier(100, false, false); });
+    var tE = ofBtn(tierRow, "ofExact", "Exact", function(){ setTier(0, false, true); });
+    var tA = ofBtn(viewRow, "ofOnly", "Answers only", function(){ OV.only = !OV.only; lsSet("ic_ov_a", OV.only ? "1" : "0"); show(); });
+    var tN = ofBtn(viewRow, "ofSci", "Sci/Eng", function(){ OV.sci = (OV.sci + 1) % 3; lsSet("ic_ov_s", String(OV.sci)); show(); });
+    ofBtn(viewRow, "ofCopy", "Copy block", function(){ var r = S.solveOut; if(!r || !r.lines) return; var t = plainLines({lines:ovView(r.lines, {compact:OV.compact, exact:OV.exact, answersOnly:OV.only, sci:OV.sci})}, false); copyText(t); });
     out = document.createElement("div"); out.id = "sOut"; p.appendChild(out);
+    /* a very long line is shown a piece at a time inside its own scrolling box */
+    var LONG = 240, CHUNK = 500;
+    function longLine(d, text){
+      var n = LONG, box = document.createElement("div"), bar2 = document.createElement("div"), count = document.createElement("span");
+      box.className = "oflong"; bar2.className = "ofrow";
+      var more = ofBtn(bar2, "", "Next chunk", function(){ n = Math.min(text.length, n + CHUNK); paint(); box.scrollTop = box.scrollHeight; });
+      var all = ofBtn(bar2, "", "Show all", function(){ n = n >= text.length ? LONG : text.length; paint(); });
+      ofBtn(bar2, "", "Copy full", function(){ copyText(text); });
+      bar2.appendChild(count);
+      function paint(){ box.textContent = text.slice(0, n) + (n < text.length ? "…" : ""); more.disabled = n >= text.length; all.textContent = n >= text.length ? "Collapse" : "Show all"; count.textContent = " " + Math.min(n, text.length) + " of " + text.length + " characters"; }
+      paint(); d.appendChild(box); d.appendChild(bar2);
+    }
+    function jumps(items){
+      while(jumpRow.firstChild) jumpRow.removeChild(jumpRow.firstChild);
+      if(items.length < 2) return;
+      items.slice(0, 12).forEach(function(it){ ofBtn(jumpRow, "", it.label, function(){ it.el.scrollIntoView && it.el.scrollIntoView({block:"start"}); }); });
+    }
     function buildTable(box, ln){
       var tb = document.createElement("table"), i2, j2, tr, c;
       for(i2 = -1; i2 < ln.rows.length; i2++){ tr = document.createElement("tr"); var src = i2 < 0 ? ln.cols : ln.rows[i2]; for(j2 = 0; j2 < src.length; j2++){ c = document.createElement(i2 < 0 ? "th" : "td"); if(i2 < 0) setRich(c, src[j2]); else c.textContent = src[j2]; tr.appendChild(c); } tb.appendChild(tr); }
@@ -14623,8 +14937,15 @@ function wordsExtra(a){
     function show(){
       while(out.firstChild) out.removeChild(out.firstChild);
       var r = S.solveOut, q, d;
+      ofb.style.display = r && r.lines && r.lines.length ? "block" : "none";
       if(!r) return;
-      for(q = 0; q < r.lines.length; q++){ d = document.createElement("div"); d.className = "sl " + r.lines[q].k; if(r.lines[q].k === "svg") d.innerHTML = r.lines[q].t; else if(r.lines[q].k === "table") buildTable(d, r.lines[q]); else setRich(d, r.lines[q].t); out.appendChild(d); }
+      var view = ovView(r.lines, {compact:OV.compact, exact:OV.exact, answersOnly:OV.only, sci:OV.sci}), heads = [], answers = [], ln, short = function(x){ x = String(x).replace(/<[^>]*>/g, ""); return x.length > 22 ? x.slice(0, 21) + "…" : x; };
+      for(q = 0; q < view.length; q++){ ln = view[q]; d = document.createElement("div"); d.className = "sl " + ln.k; if(ln.k === "svg") d.innerHTML = ln.t; else if(ln.k === "table") buildTable(d, ln); else if(String(ln.t).length > LONG && /\d{80}/.test(String(ln.t))) longLine(d, String(ln.t)); else setRich(d, ln.t); out.appendChild(d);
+        if(ln.k === "head") heads.push({label:short(ln.t), el:d}); else if(ln.k === "ans") answers.push({label:short(String(ln.t).split(/\s[=≈]/)[0]), el:d}); }
+      jumps(heads.length >= 2 ? heads : (answers.length >= 3 ? answers : []));
+      tC.className = "chip" + (OV.compact ? " on" : ""); tE.className = "chip" + (OV.exact ? " on" : "");
+      tS.className = "chip" + (!OV.compact && !OV.exact && PREC === 15 ? " on" : ""); tH.className = "chip" + (!OV.compact && !OV.exact && PREC >= 100 ? " on" : "");
+      tA.className = "chip" + (OV.only ? " on" : ""); tN.className = "chip" + (OV.sci ? " on" : ""); tN.textContent = ["Sci/Eng", "Scientific", "Engineering"][OV.sci];
       if(r.plot) buildPlot(out, r.plot);
       if(r.plots) for(q = 0; q < r.plots.length; q++) buildPlot(out, r.plots[q]);
     }
@@ -14684,6 +15005,7 @@ function wordsExtra(a){
       if(!W) W = mkWorker();
       if(!W){ noW = true; runSync(text); return; }
       var id = ++seq; setBusy(true);
+      setTimeout(function(){ if(busy && id === seq){ cancelSolve(); out.firstChild.textContent = "Stopped after 30 seconds: this calculation is too large for the phone. Nothing was computed. Try fewer digits or smaller numbers."; } }, 30000);
       W.onmessage = function(e){
         var d = e.data; if(!d || d.id !== id) return;
         setBusy(false);
@@ -15017,7 +15339,7 @@ function wordsExtra(a){
     S.cur -= n;
     changed();
   }
-  function clearAll(){ S.ex = ""; S.cur = 0; S.just = false; S.val = null; S.err = ""; render(); updatePanel(); }
+  function clearAll(){ S.ex = ""; S.cur = 0; S.just = false; S.val = null; S.err = ""; S.cmp = ""; render(); updatePanel(); }
   function move(d){
     if(S.just){ S.just = false; S.ex = S.ex || ""; S.cur = S.ex.length; }
     S.cur = Math.max(0, Math.min(S.ex.length, S.cur + d)); renderExpr();
@@ -15025,7 +15347,7 @@ function wordsExtra(a){
 
   /* ---------- evaluate ---------- */
   function changed(){
-    S.err = "";
+    S.err = ""; S.cmp = "";
     renderExpr();
     if(timer) clearTimeout(timer);
     if(timer2){ clearTimeout(timer2); timer2 = null; }
@@ -15041,7 +15363,8 @@ function wordsExtra(a){
   function preview(){
     timer = null;
     if(S.just) return;
-    S.val = null; S.err = "";
+    S.val = null; S.err = ""; S.cmp = "";
+    if(/[<>≤≥]/.test(S.ex)){ try{ S.cmp = cmpKeypad(S.ex, S.ctx) || ""; }catch(e){} renderResult(true); updatePanel(); return; }
     if(S.ex.replace(/\s/g, "") !== "" && !/!|sum\(|prod\(|integ|∑|∏|∫|∬|∭|∮|∯|∂|∇|deriv|forall|exists|∀|∃|∄|↑|→|≔|←|↦|graham|ack\(|moser|fgh/.test(S.ex)){ var savedP = PREC; PREC = Math.min(PREC, 30); try{ var t0 = Date.now(); S.val = evaluate(S.ex, S.ctx); var dt = Date.now() - t0; if(S.val && savedP > 30){ timer2 = setTimeout(previewFull, dt < 25 ? 350 : 600); } }catch(e){ S.val = null; } finally { PREC = savedP; } }
     renderResult(true); updatePanel();
   }
@@ -15052,6 +15375,8 @@ function wordsExtra(a){
     if(S.ex.replace(/\s/g, "") === ""){ return; }
     try{
       if(!S.ctx.vars) S.ctx.vars = {};
+      var cmp = cmpKeypad(S.ex, S.ctx);
+      if(cmp !== null){ S.val = null; S.err = ""; S.cmp = cmp; renderResult(false); updatePanel(); return; }
       S.ctx.trace = [];
       var v;
       try{ v = evaluate(S.ex, S.ctx); S.work = S.ctx.trace; S.workEx = S.ex; }
@@ -15079,6 +15404,7 @@ function wordsExtra(a){
     var r = $("res"), m = $("meta"), t;
     r.className = "res";
     if(S.err){ r.className = "res err"; r.textContent = S.err; m.textContent = ""; return; }
+    if(!S.val && S.cmp){ r.className = "res" + (S.cmp.length > 12 ? " s2" : ""); r.textContent = S.cmp; m.textContent = "comparison"; return; }
     if(!S.val){ r.textContent = S.ex.replace(/\s/g, "") === "" ? "0" : ""; m.textContent = ""; return; }
     if(!isPreview && S.val.X){
       var exl = null; try{ exl = xExpandLines(S.val); }catch(e){ exl = null; }
@@ -15364,6 +15690,7 @@ function wordsExtra(a){
     else if(a === "back") backspace();
     else if(a === "left") move(-1);
     else if(a === "right") move(1);
+    else if(a === "frac"){ if(S.just){ S.ex = "Ans"; S.cur = 3; S.just = false; } var fr_ = fracInsert(S.ex, S.cur); S.ex = fr_.s; S.cur = fr_.c; changed(); }
     else if(a === "eq") equals();
     else if(a === "madd" || a === "msub"){ v = currentValue(); if(!v){ toast("Nothing to store"); return; } S.ctx.mem = a === "madd" ? xadd(S.ctx.mem, v) : xsub(S.ctx.mem, v); if(!isBig(S.ctx.mem)) lsSet("ic_mem", ser(S.ctx.mem)); toast("Memory updated"); render(); }
     else if(a === "mr") insert("M", "val");
