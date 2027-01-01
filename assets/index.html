@@ -65,8 +65,8 @@ sup{font-size:.62em;line-height:0;vertical-align:.62em;font-weight:inherit}
 .k.eq{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-size:21px;font-weight:700}
 .k.sm{font-size:13px}
 
-.keys{flex:0 0 auto;height:calc(var(--h,100vh)*.4);min-height:246px;margin-top:6px;
-  display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(6,1fr);grid-gap:5px;gap:5px}
+.keys{flex:0 0 auto;height:calc(var(--h,100vh)*.44);min-height:282px;margin-top:6px;
+  display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(7,1fr);grid-gap:5px;gap:5px}
 .keys .k{height:auto;font-size:20px;font-weight:500}
 .keys .k.fn{font-size:17px}.keys .k.eq{font-size:26px}.keys .k.op{font-size:24px}
 
@@ -3803,7 +3803,12 @@ function solveText0(text, seed, opts){
       if(!Ls.length || !Rs.length) throw new Error("Both sides of the equation need a value");
       var allN = namesIn(toks), unk = allN.filter(function(n){ return !ctx.vars.hasOwnProperty(n) && !VARPRE.hasOwnProperty(n); });
       if(op !== "="){
-        if(unk.length !== 1) throw new Error("An inequality needs exactly one unknown (found " + unk.length + ")");
+        if(unk.length === 0){
+          var cl = evalToks(Ls, ctx, null), cr = evalToks(Rs, ctx, null), ok = cmpHolds(cl, cr, op);
+          push("head", st); push("step", "Left side = " + sh(cl) + ", right side = " + sh(cr));
+          push("ans", ok === null ? "Cannot decide: the two sides agree to more digits than this calculation can trust." : (ok ? "True: " : "False: ") + sh(cl) + " " + op + " " + sh(cr) + (ok ? "" : " does not hold")); continue;
+        }
+        if(unk.length !== 1) throw new Error("An inequality needs one unknown at most (found " + unk.length + ")");
         solveInequality(Ls, Rs, op, unk[0], st); continue;
       }
       if(unk.length === 0){
@@ -13190,6 +13195,29 @@ function scMultiBody(text){
   return new RegExp("\\b" + obj + "\\s*(?:1|A)\\b[\\s\\S]*\\b" + obj + "\\s*(?:2|B)\\b").test(t) || new RegExp("\\b(?:first|one)\\s+" + obj + "\\b[\\s\\S]*\\b(?:second|other|another)\\s+" + obj + "\\b", "i").test(t) || /reaction time/i.test(t) && /brak|decelerat/i.test(t);
 }
 function scUnsupportedWords(why){ return {lines:[{k:"head", t:"Word problem"}, {k:"err", t:"Unsupported multi-step word problem" + (why ? ": " + why : ".")}, {k:"note", t:"I have not mixed its numbers into one formula. Ask one step at a time (one object, one stage), or type the equations with symbols, for example  s = u*t + 0.5*a*t^2, u = 20, a = -4.5, t = 2, find s."}]}; }
+/* ===== comparisons and the fraction key ===== */
+/* true / false, or null when rounded values are too close to tell apart */
+function cmpHolds(a, b, op){
+  var c = xCmp(a, b);
+  if((a.i || b.i) && isDec(a) && isDec(b)){ var x = toNum(a), y = toNum(b); if(Math.abs(x - y) <= 1e-12 * Math.max(Math.abs(x), Math.abs(y), 1)) return null; }
+  if(op === "<") return c < 0; if(op === ">") return c > 0; if(op === "≤" || op === "<=") return c <= 0; return c >= 0;
+}
+/* a typed comparison such as 2^10 > 10^3 on the keypad; null when there is no comparison sign */
+function cmpKeypad(ex, ctx){
+  var p = String(ex).split(/(<=|>=|≤|≥|<|>)/); if(p.length < 3) return null;
+  var all = true, i, v = [];
+  for(i = 0; i < p.length; i += 2){ if(!p[i].replace(/\s/g, "")) throw new Error("Put a value on both sides of " + (p[i - 1] || p[i + 1])); v.push(evaluate(p[i], ctx)); }
+  for(i = 1; i < p.length; i += 2){ var ok = cmpHolds(v[(i - 1) / 2], v[(i + 1) / 2], p[i]); if(ok === null) return "Cannot decide: too close to call"; if(!ok) all = false; }
+  return all ? "True" : "False";
+}
+/* the a/b key: a number just typed becomes the top; pressed again inside the top it moves to the bottom */
+function fracInsert(str, at){
+  if(str.slice(at, at + 4) === ")/()") return {s:str, c:at + 3};
+  var before = str.slice(0, at), m = /(?:^|[^0-9.A-Za-z_])(\d+(?:\.\d+)?|[a-zπ])$/.exec(before);
+  if(m) return {s:before.slice(0, at - m[1].length) + "((" + m[1] + ")/())" + str.slice(at), c:at - m[1].length + m[1].length + 5};
+  return {s:before + "(()/())" + str.slice(at), c:at + 2};
+}
+
 /* ===== output views. Only the printed text changes: digits are moved or rounded as strings, never re-computed ===== */
 /* significant-figure rounding of a plain decimal "123.456", half up, without passing through a Number */
 function ovRound(num, sig){
@@ -14577,7 +14605,8 @@ function wordsExtra(a){
     {l:"x²", i:"²", k:"post", c:"fn"}, {l:"7", i:"7"}, {l:"8", i:"8"}, {l:"9", i:"9"}, {l:"×", i:"×", k:"op", c:"op"},
     {l:"√", i:"√(", c:"fn"}, {l:"4", i:"4"}, {l:"5", i:"5"}, {l:"6", i:"6"}, {l:"−", i:"−", k:"op", c:"op"},
     {l:"xʸ", i:"^(", k:"op", c:"fn"}, {l:"1", i:"1"}, {l:"2", i:"2"}, {l:"3", i:"3"}, {l:"+", i:"+", k:"op", c:"op"},
-    {l:"n!", i:"!", k:"post", c:"fn"}, {l:"0", i:"0"}, {l:".", i:"."}, {l:"×10ˣ", i:"×10^(", k:"op", c:"fn"}, {l:"=", a:"eq", c:"eq"}
+    {l:"n!", i:"!", k:"post", c:"fn"}, {l:"0", i:"0"}, {l:".", i:"."}, {l:"×10ˣ", i:"×10^(", k:"op", c:"fn"}, {l:"=", a:"eq", c:"eq"},
+    {l:"a/b", a:"frac", c:"fn"}, {l:"<", i:"<", k:"op", c:"fn"}, {l:">", i:">", k:"op", c:"fn"}, {l:"≤", i:"≤", k:"op", c:"fn"}, {l:"≥", i:"≥", k:"op", c:"fn"}
   ];
   var FNK = [
     ["sin","sin("],["cos","cos("],["tan","tan("],["sin⁻¹","asin("],["cos⁻¹","acos("],
@@ -14833,8 +14862,8 @@ function wordsExtra(a){
     ta.addEventListener("input", function(){ S.solveText = ta.value; });
     p.appendChild(ta);
     bar = document.createElement("div"); bar.className = "sbar";
-    var keys = ["²","³","√","π","^","(",")","=","≤","≥","×","÷","Δ","∑","∫","≔","ω","θ","λ","μ","→","⇌","⁺","⁻","²⁺","e⁻","₂","₄","°"];
-    for(i = 0; i < keys.length; i++){ b = document.createElement("button"); b.className = "k s"; b.textContent = keys[i]; (function(ch){ b.addEventListener("click", function(){ insertAtCaret(ta, ch === "∑" ? "sum(" : ch === "∫" ? "integ(" : ch === "√" ? "√(" : ch); }); })(keys[i]); bar.appendChild(b); }
+    var keys = ["a/b","²","³","√","π","^","(",")","=","<",">","≤","≥","×","÷","Δ","∑","∫","≔","ω","θ","λ","μ","→","⇌","⁺","⁻","²⁺","e⁻","₂","₄","°"];
+    for(i = 0; i < keys.length; i++){ b = document.createElement("button"); b.className = "k s"; b.textContent = keys[i]; (function(ch){ b.addEventListener("click", function(){ if(ch === "a/b"){ var fi = fracInsert(ta.value, ta.selectionStart || 0); ta.value = fi.s; ta.selectionStart = ta.selectionEnd = fi.c; ta.focus(); S.solveText = ta.value; return; } insertAtCaret(ta, ch === "∑" ? "sum(" : ch === "∫" ? "integ(" : ch === "√" ? "√(" : ch); }); })(keys[i]); bar.appendChild(b); }
     p.appendChild(bar);
     var tf = document.createElement("div"); tf.id = "tblForm"; tf.style.display = "none";
     var tfIn = function(id, label, ph){ var l = document.createElement("label"), n = document.createElement("input"), sp = document.createElement("span"); sp.textContent = label; n.id = id; n.type = "text"; n.placeholder = ph; n.setAttribute("autocapitalize", "off"); n.setAttribute("autocorrect", "off"); n.setAttribute("spellcheck", "false"); l.appendChild(sp); l.appendChild(n); tf.appendChild(l); return n; };
@@ -15310,7 +15339,7 @@ function wordsExtra(a){
     S.cur -= n;
     changed();
   }
-  function clearAll(){ S.ex = ""; S.cur = 0; S.just = false; S.val = null; S.err = ""; render(); updatePanel(); }
+  function clearAll(){ S.ex = ""; S.cur = 0; S.just = false; S.val = null; S.err = ""; S.cmp = ""; render(); updatePanel(); }
   function move(d){
     if(S.just){ S.just = false; S.ex = S.ex || ""; S.cur = S.ex.length; }
     S.cur = Math.max(0, Math.min(S.ex.length, S.cur + d)); renderExpr();
@@ -15318,7 +15347,7 @@ function wordsExtra(a){
 
   /* ---------- evaluate ---------- */
   function changed(){
-    S.err = "";
+    S.err = ""; S.cmp = "";
     renderExpr();
     if(timer) clearTimeout(timer);
     if(timer2){ clearTimeout(timer2); timer2 = null; }
@@ -15334,7 +15363,8 @@ function wordsExtra(a){
   function preview(){
     timer = null;
     if(S.just) return;
-    S.val = null; S.err = "";
+    S.val = null; S.err = ""; S.cmp = "";
+    if(/[<>≤≥]/.test(S.ex)){ try{ S.cmp = cmpKeypad(S.ex, S.ctx) || ""; }catch(e){} renderResult(true); updatePanel(); return; }
     if(S.ex.replace(/\s/g, "") !== "" && !/!|sum\(|prod\(|integ|∑|∏|∫|∬|∭|∮|∯|∂|∇|deriv|forall|exists|∀|∃|∄|↑|→|≔|←|↦|graham|ack\(|moser|fgh/.test(S.ex)){ var savedP = PREC; PREC = Math.min(PREC, 30); try{ var t0 = Date.now(); S.val = evaluate(S.ex, S.ctx); var dt = Date.now() - t0; if(S.val && savedP > 30){ timer2 = setTimeout(previewFull, dt < 25 ? 350 : 600); } }catch(e){ S.val = null; } finally { PREC = savedP; } }
     renderResult(true); updatePanel();
   }
@@ -15345,6 +15375,8 @@ function wordsExtra(a){
     if(S.ex.replace(/\s/g, "") === ""){ return; }
     try{
       if(!S.ctx.vars) S.ctx.vars = {};
+      var cmp = cmpKeypad(S.ex, S.ctx);
+      if(cmp !== null){ S.val = null; S.err = ""; S.cmp = cmp; renderResult(false); updatePanel(); return; }
       S.ctx.trace = [];
       var v;
       try{ v = evaluate(S.ex, S.ctx); S.work = S.ctx.trace; S.workEx = S.ex; }
@@ -15372,6 +15404,7 @@ function wordsExtra(a){
     var r = $("res"), m = $("meta"), t;
     r.className = "res";
     if(S.err){ r.className = "res err"; r.textContent = S.err; m.textContent = ""; return; }
+    if(!S.val && S.cmp){ r.className = "res" + (S.cmp.length > 12 ? " s2" : ""); r.textContent = S.cmp; m.textContent = "comparison"; return; }
     if(!S.val){ r.textContent = S.ex.replace(/\s/g, "") === "" ? "0" : ""; m.textContent = ""; return; }
     if(!isPreview && S.val.X){
       var exl = null; try{ exl = xExpandLines(S.val); }catch(e){ exl = null; }
@@ -15657,6 +15690,7 @@ function wordsExtra(a){
     else if(a === "back") backspace();
     else if(a === "left") move(-1);
     else if(a === "right") move(1);
+    else if(a === "frac"){ if(S.just){ S.ex = "Ans"; S.cur = 3; S.just = false; } var fr_ = fracInsert(S.ex, S.cur); S.ex = fr_.s; S.cur = fr_.c; changed(); }
     else if(a === "eq") equals();
     else if(a === "madd" || a === "msub"){ v = currentValue(); if(!v){ toast("Nothing to store"); return; } S.ctx.mem = a === "madd" ? xadd(S.ctx.mem, v) : xsub(S.ctx.mem, v); if(!isBig(S.ctx.mem)) lsSet("ic_mem", ser(S.ctx.mem)); toast("Memory updated"); render(); }
     else if(a === "mr") insert("M", "val");
