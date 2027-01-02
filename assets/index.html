@@ -50,6 +50,12 @@ sup{font-size:.62em;line-height:0;vertical-align:.62em;font-weight:inherit}
 .res.pre{color:var(--dim);font-weight:400}
 .res.exp{text-align:left;font-size:13px;line-height:1.5;font-weight:400;white-space:pre;overflow-x:auto;max-height:11em;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .res.long{max-height:4.6em;overflow-y:auto;word-break:break-all;-webkit-overflow-scrolling:touch}
+.many{position:fixed;left:0;top:0;right:0;bottom:0;z-index:50;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;padding:10px 12px;font-size:13px}
+.manyrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin:4px 0}
+.manyin{width:8.5em;font-size:15px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--key);color:var(--ink)}
+.manybar{height:10px;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:6px 0 2px}.manyfill{height:100%;width:0;background:var(--accent)}
+.manystat{color:var(--dim);margin:2px 0}
+.manyview{flex:1;min-height:0;overflow-y:auto;word-break:break-all;font-family:"Roboto Mono",Menlo,monospace;font-size:14px;line-height:1.6;border:1px solid var(--line);border-radius:10px;padding:8px;-webkit-overflow-scrolling:touch}
 .res.err{color:var(--err);font-size:16px;font-weight:500;font-family:inherit}
 .meta{text-align:right;font-size:11.5px;color:var(--dim);min-height:15px;margin-top:2px}
 
@@ -13222,6 +13228,81 @@ function vanishes(ex, ctx, v){
   finally { PREC = save; ctx.alt = alt; }
 }
 
+/* ===== many decimal places (up to a million) =====
+   digitsJob is self-contained because its source text is also the background worker.
+   BigInt is called as a function only, so old WebViews can still load this file. */
+function digitsJob(spec, emit){
+  var B = BigInt, N = spec.places, ZERO_ = B(0), ONE = B(1), TWO = B(2), TEN = B(10), GUARD = 20;
+  function say(pct, label){ emit({type:"progress", pct:pct, label:label}); }
+  function pow10(n){ return TEN ** B(n); }
+  /* whole square root: Newton from half the bits, then checked so that r*r <= n < (r+1)*(r+1) */
+  function isqrt(n){
+    if(n < B("4503599627370496")) { var t = B(Math.floor(Math.sqrt(Number(n)))); while(t * t > n) t -= ONE; while((t + ONE) * (t + ONE) <= n) t += ONE; return t; }
+    var k = B(Math.floor(n.toString(2).length / 4)), r = isqrt(n >> (k + k)) << k;
+    r = (r + n / r) >> ONE;
+    while(r * r > n) r -= ONE;
+    while((r + ONE) * (r + ONE) <= n) r += ONE;
+    return r;
+  }
+  function place(x){   /* x = value × 10^N, as text with N decimal places */
+    var t = x.toString(); while(t.length <= N) t = "0" + t;
+    return t.slice(0, t.length - N) + "." + t.slice(t.length - N);
+  }
+  if(spec.kind === "frac"){
+    /* long division, 1000 places at a time */
+    var q = B(spec.den), num = B(spec.num), r = num % q, done = 0, whole = (spec.neg ? "−" : "") + (num / q).toString(), step = pow10(1000);
+    emit({type:"chunk", text:whole + "."});
+    while(done < N){
+      var take = Math.min(1000, N - done), cur = r * (take === 1000 ? step : pow10(take)), c = (cur / q).toString();
+      r = cur % q; while(c.length < take) c = "0" + c;
+      done += take; emit({type:"chunk", text:c}); say(Math.floor(done * 100 / N), done + " of " + N + " places");
+    }
+    emit({type:"done"}); return;
+  }
+  var x;
+  if(spec.kind === "sqrt"){
+    say(10, "Taking the square root");
+    x = isqrt(B(spec.num) * pow10(2 * N) / B(spec.den));
+  }else if(spec.kind === "pi"){
+    /* Chudnovsky series by binary splitting, 14.18 digits a term */
+    var terms = Math.floor((N + GUARD) / 14.18) + 2, made = 0, shown = 0, C3 = B("10939058860032000");
+    var split = function(a, b){
+      if(b - a === 1){
+        var A = B(a), P = a === 0 ? ONE : (B(6) * A - B(5)) * (TWO * A - ONE) * (B(6) * A - ONE), Q = a === 0 ? ONE : A * A * A * C3, T = P * (B(13591409) + B(545140134) * A);
+        if(++made * 100 >= (shown + 1) * terms){ shown = Math.floor(made * 100 / terms); say(Math.floor(shown * 0.6), "Adding the series"); }
+        return [P, Q, a % 2 ? -T : T];
+      }
+      var m = (a + b) >> 1, l = split(a, m), h = split(m, b);
+      return [l[0] * h[0], l[1] * h[1], l[2] * h[1] + l[0] * h[2]];
+    };
+    var S_ = split(0, terms);
+    say(65, "Square root of 10005"); var root = isqrt(B(10005) * pow10(2 * (N + GUARD)));
+    say(85, "Final division"); x = (S_[1] * B(426880) * root) / S_[2] / pow10(GUARD);
+  }else{
+    /* e = sum 1/k!, by binary splitting */
+    var digits = 0, K = 1; while(digits < N + GUARD){ K++; digits += Math.log(K) / Math.LN10; }
+    var seen = 0, last = 0;
+    var es = function(a, b){
+      if(b - a === 1){ if(++seen * 100 >= (last + 5) * K){ last = Math.floor(seen * 100 / K); say(Math.floor(last * 0.75), "Adding the series"); } return [ONE, B(b)]; }
+      var m = (a + b) >> 1, l = es(a, m), h = es(m, b);
+      return [l[0] * h[1] + h[0], l[1] * h[1]];
+    };
+    var E = es(0, K);
+    say(80, "Final division"); x = (E[1] + E[0]) * pow10(N) / E[1];
+  }
+  say(92, "Writing out the digits");
+  emit({type:"chunk", text:place(x)}); say(100, "Done"); emit({type:"done"});
+}
+/* which values can be expanded: π, e, the square root of a typed number, and repeating fractions */
+function digitsSpec(ex, v){
+  var t = String(ex).replace(/\s/g, ""), m;
+  if(t === "π") return {kind:"pi"};
+  if(t === "ℯ") return {kind:"e"};
+  if((m = /^√\(?(\d{1,40})(?:\.(\d{1,40}))?\)?$/.exec(t))){ var f = m[2] || ""; return {kind:"sqrt", num:m[1] + f, den:"1" + f.replace(/\d/g, "0")}; }
+  if(v && v.q && qTermK(nFromStr(v.q.d)) < 0) return {kind:"frac", num:v.q.p, den:v.q.d, neg:!!v.q.n};
+  return null;
+}
+
 /* ===== comparisons and the fraction key ===== */
 /* true / false, or null when rounded values are too close to tell apart */
 function cmpHolds(a, b, op){
@@ -15446,9 +15527,71 @@ function wordsExtra(a){
     if(!isPreview && endless(S.val)){
       var b = document.createElement("button"); b.className = "chip"; b.id = "moreDig"; b.textContent = "More digits ▼";
       b.addEventListener("click", function(ev){ ev.stopPropagation(); moreDigits(); }); m.appendChild(b);
+      var spec = digitsSpec(S.ex, S.val);
+      if(spec){ var mb = document.createElement("button"); mb.className = "chip"; mb.id = "manyDig"; mb.textContent = "Up to 1,000,000"; mb.addEventListener("click", function(ev){ ev.stopPropagation(); manyDigits(spec, S.ex); }); m.appendChild(mb); }
     }
   }
   var MOREMAX = 2000;
+  /* a full screen that asks how many places, shows progress while they are worked out, then pages through them */
+  function manyDigits(spec, title){
+    var MAXP = 1000000, PAGE = 1000, job = null, jobUrl = "", parts = [], text = "", head = "", page = 0, wanted = 0;
+    function el(tag, cls, txt, into){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt !== undefined) e.textContent = txt; if(into) into.appendChild(e); return e; }
+    var ov = el("div", "many", undefined, document.body); ov.id = "many";
+    var top = el("div", "manyrow", undefined, ov); el("b", "", title, top); var close = el("button", "chip", "Close", top); close.id = "manyClose";
+    var ask = el("div", "manyrow", undefined, ov); el("span", "", "Decimal places:", ask);
+    var inp = el("input", "manyin", undefined, ask); inp.id = "manyN"; inp.type = "number"; inp.min = "1"; inp.max = String(MAXP); inp.value = String(MAXP);
+    var go = el("button", "chip", "Start", ask); go.id = "manyGo";
+    var bar = el("div", "manybar", undefined, ov), fill = el("div", "manyfill", undefined, bar), status = el("div", "manystat", "Up to 1,000,000.", ov); status.id = "manyStat";
+    var nav = el("div", "manyrow", undefined, ov), prev = el("button", "chip", "◀ Previous", nav), at = el("input", "manyin", undefined, nav), next = el("button", "chip", "Next ▶", nav);
+    at.id = "manyAt"; at.type = "number"; at.min = "1"; at.placeholder = "Go to place"; next.id = "manyNext";
+    var label = el("div", "manystat", "", ov); label.id = "manyLabel";
+    var view = el("div", "manyview", "", ov); view.id = "manyView";
+    var copy = el("div", "manyrow", undefined, ov), cp = el("button", "chip", "Copy this page", copy), ca = el("button", "chip", "Copy all", copy); ca.id = "manyAll";
+    nav.style.display = copy.style.display = "none";
+    function have(){ return text.length; }
+    function show(){
+      if(parts.length){ text += parts.join(""); parts = []; }
+      if(!head) return;
+      var last = Math.max(0, Math.ceil(have() / PAGE) - 1); page = Math.max(0, Math.min(page, last));
+      nav.style.display = copy.style.display = "flex";
+      view.textContent = (page === 0 ? head : "") + text.substr(page * PAGE, PAGE);
+      label.textContent = have() ? "Places " + (page * PAGE + 1) + " to " + Math.min(have(), (page + 1) * PAGE) + " of " + have() : "";
+      view.scrollTop = 0;
+    }
+    function stop(){ if(job){ if(job.terminate) job.terminate(); else clearTimeout(job); job = null; } if(jobUrl){ try{ URL.revokeObjectURL(jobUrl); }catch(e){} jobUrl = ""; } go.textContent = "Start"; }
+    function hear(m){
+      if(m.type === "chunk"){
+        if(!head){ var dot = m.text.indexOf("."); head = m.text.slice(0, dot + 1); parts.push(m.text.slice(dot + 1)); show(); }
+        else{ parts.push(m.text); if(have() < PAGE) show(); }
+      }else if(m.type === "progress"){ fill.style.width = m.pct + "%"; status.textContent = m.pct + "% · " + m.label; }
+      else if(m.type === "done"){ stop(); show(); fill.style.width = "100%"; status.textContent = "Done: " + have() + " decimal places (cut off, not rounded)."; }
+      else if(m.type === "error"){ stop(); status.textContent = "This phone ran out of room for that many places. Try fewer."; }
+    }
+    function start(){
+      if(job){ stop(); show(); status.textContent = "Stopped."; return; }
+      var n = Math.floor(Number(inp.value));
+      if(!(n >= 1)){ status.textContent = "Type a number of places from 1 to 1,000,000."; return; }
+      if(typeof BigInt !== "function"){ status.textContent = "This needs a newer Android System WebView. Update it in the Play Store, then reopen the app."; return; }
+      wanted = Math.min(n, MAXP); inp.value = String(wanted); spec.places = wanted; parts = []; text = ""; head = ""; page = 0; view.textContent = ""; label.textContent = ""; fill.style.width = "0";
+      nav.style.display = copy.style.display = "none"; status.textContent = "Starting…"; go.textContent = "Stop";
+      var src = "var digitsJob=" + digitsJob.toString() + ";onmessage=function(e){try{digitsJob(e.data,function(m){postMessage(m)})}catch(x){postMessage({type:'error'})}};";
+      function here(){ job = setTimeout(function(){ try{ digitsJob(spec, hear); }catch(x){ hear({type:"error"}); } }, 60); }
+      try{
+        jobUrl = URL.createObjectURL(new Blob([src], {type:"text/javascript"}));
+        var w = new Worker(jobUrl); job = w;
+        w.onmessage = function(e){ if(job === w) hear(e.data); };
+        w.onerror = function(){ if(job === w){ stop(); go.textContent = "Stop"; here(); } };
+        w.postMessage(spec);
+      }catch(e){ here(); }
+    }
+    go.addEventListener("click", start);
+    close.addEventListener("click", function(){ stop(); document.body.removeChild(ov); });
+    prev.addEventListener("click", function(){ page--; show(); });
+    next.addEventListener("click", function(){ page++; show(); });
+    at.addEventListener("change", function(){ var k = Math.floor(Number(at.value)); if(k >= 1){ page = Math.floor((k - 1) / PAGE); show(); } });
+    cp.addEventListener("click", function(){ copyText(view.textContent); });
+    ca.addEventListener("click", function(){ show(); if(have() > 200000){ status.textContent = "Too long for the phone's clipboard (limit 200,000 places here). Copy it page by page."; return; } copyText(head + text); });
+  }
   function endless(v){ return S.just && !!v && !isBig(v) && !v.X && isDec(v) && !isZ(v) && (!!v.i || !!(v.q && qRepeat(v.q))); }
   /* tap "More digits" or scroll to the end of the result: each time the number of digits doubles */
   function moreDigits(){

@@ -13,4 +13,16 @@ ok(digitsOf('1÷7', C(), 100).text === '0.' + '142857'.repeat(17).slice(0, 100))
 ok(PREC === 50);
 ['atan(1)×4−π', '√(2)^2−2', 'sin(π)'].forEach(e => { const v = evaluate(e, C()); ok(isZ(v) || vanishes(e, C(), v)); });
 ['10^(−80)', 'ℯ^(−200)', '√(10^(−200))'].forEach(e => { const v = evaluate(e, C()); ok(!vanishes(e, C(), v)); });
+
+// the million-place generator
+const run = s => { let out = ''; digitsJob(s, m => { if(m.type === 'chunk') out += m.text; }); return out; };
+ok(run({kind:'pi', places:1000000}).endsWith('5779458151'));   // published millionth places of π
+ok(run({kind:'pi', places:2000}).startsWith(digitsOf('π', C(), 1000).text));
+ok(run({kind:'e', places:2000}).startsWith(digitsOf('ℯ', C(), 1000).text));
+ok(run({kind:'sqrt', num:'2', den:'1', places:2000}).startsWith(digitsOf('√(2)', C(), 1000).text));
+ok(run({kind:'sqrt', num:'2', den:'10', places:50}).startsWith('0.44721359549995793928183473374625524708812367192230'));
+ok(run({kind:'frac', num:'22', den:'7', places:2500}) === '3.' + '142857'.repeat(417).slice(0, 2500));
+ok(run({kind:'frac', num:'1', den:'6', neg:true, places:5}) === '−0.16666');
+ok(digitsSpec('√(2', evaluate('√(2)', C())).kind === 'sqrt' && digitsSpec('√(2)+1', evaluate('√(2)+1', C())) === null);
+ok(digitsSpec('1÷7', evaluate('1÷7', C())).kind === 'frac');
 console.log(n + ' of ' + n + ' digit checks passed');
